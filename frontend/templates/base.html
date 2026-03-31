@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html land="en">
+  <form method="POST">
+    <select name="set" size="10" multiple>
+      {% for s in sets %}
+        <option {% if s['code'] == dropdown %} selected {% endif %} value="{{ s['code'] }}">{{ s['name'] }} ({{ s['code'] }})</option>
+      {% endfor %}
+    </select>
+    <input type="submit" name="submit_button" value="submit">
+  </form>
+
+  {% for deck, cards in cards.items() %}
+    <h1>{{ deck }}</h1>
+    {% for card in cards %}
+      <a target="_blank" href={{ card["link"] }}>
+        {% for img in card['img'] %}
+          <img src={{ img }} width="315" height="445"></img>
+        {% endfor %}
+      </a>
+    {% endfor %}
+  {% endfor %}
+</html>
+

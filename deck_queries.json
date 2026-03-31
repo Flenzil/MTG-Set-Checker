@@ -1,0 +1,85 @@
+{
+  "decks": [
+    {
+      "name": "Amzu, Swarm's Hunger",
+      "query": "commander:bg -otag:reanimate-from-opponent (t:insect or otag:typcal-insect or otag:leaves-graveyard-trigger or otag:recursion or otag:synergy-token-creature or otag:pp-counters-matter or otag:mill)"
+    },
+    {
+    "name": "Thurid, Mare of Destiny",
+    "query": "commander:w (t:horse or t:pegasus or t:unicorn or otag:typal-horse or otag:typal-unicorn or otag:typal-pegasus or otag:synergy-token-creature)"
+    },
+    {
+      "name": "Gornog, the Red Reaper",
+      "query": "commander:r (t:warrior or otag:typal-warrior or o:coward)"
+    },
+    {
+      "name": "Niv-Mizzet, Guildpact",
+      "query": "-o:battlefield (o:battle or o:\"damage to any target\" or t:battle or otag:converge)"
+    },
+    {
+      "name": "Shorikai, Genesis Engine",
+      "query": "commander:wu (t:vehicle or o:vehicle or otag:synergy-vehicle)"
+    },
+    {
+      "name": "Eris, Roar of the Storm",
+      "query": "commander:ru (((t:instant or t:sorcery) (otag:refund or otag:cheaper-than-mv or otag:theft-cast or o:\"without paying its mana cost\")) or o:instant or o:sorcery or otag:synergy-instant or otag:synergy-sorcery) -t:artifact"
+    },
+    {
+      "name": "Rocco, Street Chef",
+      "query": "commander:naya (t:food or o:food or otag:castable-from-exile or otag:gives-castable-from-exile or o:\"other than your hand\")"
+    },
+    {
+      "name": "Lisette, Dean of the Root",
+      "query": "commander:golgari mv=1"
+    },
+    {
+      "name": "Slinza, the Spiked Stampede",
+      "query": "commander:gruul (t:beast or o:beast or otag:typal-beast or otag:pp-counters-matter)"
+    },
+    {
+      "name": "Eluson, the Giving",
+      "query": "commander:ink-treader (t:angel or o:\"gains control\" or o:gift or otag:donate or otag:control-changing-effects)"
+    },
+    {
+      "name": "Verrak, Warped Sengir",
+      "query": "commander:orzhov (o:/pay.*life/ or o:lifelink or o:\"whenever you gain life\" or otag:typal-vampire)"
+    },
+    {
+      "name": "Tatyova, Steward of the Tides",
+      "query": "commander:simic (o:\"land creature\" or otag:animate-land or otag:synergy-creatureland or otag:lands-matter)"
+    },
+    {
+      "name": "Massacre Girl, Known Killer",
+      "query": "commander:b (name:massacre or otag:gives-mm-counters or otag:gives-wither or o:mm-counters-matter or o:\"\\-\")"
+    },
+    {
+      "name": "Kellen, the Kid",
+      "query": "commander:bant (t:adventure or otag:synergy-adventure or otag:synergy-nonhand-cast or otag:gives-castable-from-nonhand or otag:castable-from-nonhand)"
+    },
+    {
+      "name": "Kenessos, Priest of Thassa",
+      "query": "(id:ug id=>g -mana:{g} -o:{g} -id:c -t:land) or ((id:ug -mana:{g} -o:{g}) or ((t:serpent or t:kraken or t:octopus or t:leviathan) id:ug)) (t:serpent or t:kraken or t:octopus or t:leviathan or otag:typcal-multi-sea-monster or otag:top-deck-manipulation)"
+    },
+    {
+      "name": "Obeka, Brute Chronologist",
+      "query": "commander:grixis (otag:end-turn or o:\"at the beginning of your end step\" or otag:drawback)"
+    },
+    {
+      "name": "Magar of the Magic Strings",
+      "query": "commander:rakdos (otag:gives-unblockable or otag:synergy-colorless or otag:synergy-nonhand-cast or otag:synergy-instant or otag:synergy-sorcery or (not:permanent mv>6))"
+    },
+    {
+      "name": "Breya, Etherium Shaper",
+      "query": "commander:yore-tiller (otag:synergy-artifact or (t:artifact otag:death-trigger-self))"
+    },
+    {
+      "name": "Chatzuk, Mighty Guitarist",
+      "query": "commander:gw (o:banding or otag:synergy-banding or otag:gives-banding or otag:retaliate-to-damage or otag:gives-indestructable or otag:gives-deathtouch or otag:block-trigger or otag:gives-vigilance or otag:control-blocker or otag:borrow-ability)"
+    },
+    {
+      "name": "Thantis, the Warweaver",
+      "query": "commander:jund (otag:force-attacker or otag:hate-attacker or otag:forced-attacker or otag:combat-manipulation or otag:attack-trigger or o:vigilance)"
+    }
+
+  ]
+}
