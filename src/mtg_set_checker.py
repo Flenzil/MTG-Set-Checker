@@ -52,7 +52,7 @@ async def get_response(session: aiohttp.ClientSession, semaphore:asyncio.Semapho
                     return
                 for card in data['data']:
                     d = {}
-                    if r'//' in card['name'] and card['layout'] != 'adventure' and card['layout'] != 'split' and card['layout'] != 'flip':
+                    if r'//' in card['name'] and card['layout'] != 'adventure' and card['layout'] != 'split' and card['layout'] != 'flip' and card['layout'] != 'prepare':
                         d["img"] = [face["image_uris"]["normal"] for face in card['card_faces']]
                     else:
                         d["img"] = [card["image_uris"]["normal"]]
