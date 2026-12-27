@@ -72,12 +72,37 @@ window.addEventListener('beforeunload', (event) => {
 /* Preview */
 const preview = document.getElementById('preview-results');
 const previewStatus = document.getElementById('preview-status');
+const tagStatus = document.getElementById('tag-status');
 let latestPreview = 0;
+
+/* Scryfall ignores misspelled tags without a warning, so look each one up */
+async function checkTags(tags, warnings, isCurrent) {
+  const found = [...warnings];
+  for (const [i, tag] of tags.entries()) {
+    tagStatus.textContent = `Checking tags (${i + 1} of ${tags.length})`;
+    tagStatus.hidden = false;
+    try {
+      const response = await fetch(`${editor.dataset.tags}?${new URLSearchParams({ name: tag })}`);
+      const data = await response.json();
+      if (!isCurrent()) return;
+      if (!response.ok) throw new Error(data.error);
+      if (!data.exists) {
+        found.push(`No cards have the tag "${tag}". Check its spelling.`);
+        showWarnings(preview, found);
+      }
+    } catch (error) {
+      if (isCurrent()) tagStatus.textContent = `The tags couldn't all be checked. ${error.message}`;
+      return;
+    }
+  }
+  tagStatus.hidden = true;
+}
 
 document.getElementById('preview').addEventListener('click', async () => {
   const current = ++latestPreview;
   showMessage('');
   showWarnings(preview, []);
+  tagStatus.hidden = true;
   preview.querySelector('.cards').replaceChildren();
   previewStatus.textContent = 'Searching';
   preview.hidden = false;
@@ -98,6 +123,7 @@ document.getElementById('preview').addEventListener('click', async () => {
   previewStatus.textContent = data.total > data.shown ? `${matches}. Showing the newest ${data.shown}.` : `${matches}.`;
   showWarnings(preview, data.warnings);
   preview.querySelector('.cards').innerHTML = data.html;
+  checkTags(data.tags, data.warnings, () => current === latestPreview);
 });
 
 document.getElementById('delete')?.addEventListener('submit', (event) => {

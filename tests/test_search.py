@@ -42,6 +42,18 @@ class SearchTest(unittest.TestCase):
         result = self.search(Response(404, {'object': 'error', 'warnings': ['Bad term']}))
         self.assertEqual(result, {'cards': [], 'warnings': ['Bad term']})
 
+    def test_tags(self):
+        deck = {'otag': ['mill', 'typal-elf'], 'exclude': {'otag': 'mill'}}
+        self.assertEqual(checker.find_tags(deck), ['mill', 'typal-elf'])
+        self.assertEqual(checker.find_tags('id:g (function:"ramp" or t:elf)'), ['ramp'])
+
+        with patch.object(checker.requests, 'get', side_effect=[
+            Response(200, {'data': [card('A')]}), Response(404, {'object': 'error'}),
+        ]):
+            self.assertTrue(checker.tag_exists('mill', {}))
+            self.assertFalse(checker.tag_exists('mlil', {}))
+            self.assertFalse(checker.tag_exists('mlil', {}))  # cached
+
     def test_bad_query_is_an_error(self):
         with self.assertRaisesRegex(checker.ScryfallError, 'Unclosed'):
             self.search(Response(400, {'object': 'error', 'details': 'Unclosed'}))

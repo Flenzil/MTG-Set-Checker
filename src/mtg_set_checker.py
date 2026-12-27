@@ -1,4 +1,5 @@
 import os
+import re
 import threading
 import time
 
@@ -204,6 +205,22 @@ def preview_deck(deck: dict | str, headers: dict) -> dict:
     }
     _cache_set(('preview', query), result)
     return result
+
+
+def find_tags(deck: dict | str) -> list[str]:
+    """The Scryfall tags used in a deck's query."""
+    tags = re.findall(r'\b(?:otag|oracletag|function):"?([\w-]+)', get_query(deck))
+    return list(dict.fromkeys(tags))
+
+
+def tag_exists(tag: str, headers: dict) -> bool:
+    """Whether any card has a tag. Scryfall gives no warning about unknown ones."""
+    query = f'otag:{tag}'
+    exists = _cache_get(query)
+    if exists is None:
+        exists = bool(_request(f"{API}/cards/search", headers, {"q": query})['data'])
+        _cache_set(query, exists)
+    return exists
 
 
 def get_sets(headers: dict) -> list[dict]:

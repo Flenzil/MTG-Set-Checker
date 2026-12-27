@@ -1,5 +1,6 @@
 from flask import Flask, abort, jsonify, redirect, render_template, request, url_for
 import os
+import re
 from urllib.parse import urlsplit
 
 from src import deck_form, deck_store
@@ -144,7 +145,16 @@ def preview_deck():
         shown=len(result['cards']),
         html=render_template('cards.html', cards=result['cards']),
         warnings=result['warnings'],
+        tags=checker.find_tags(deck),
     )
+
+
+@app.route('/tags')
+def check_tag():
+    tag = request.args.get('name', '')
+    if not re.fullmatch(r'[\w-]+', tag):
+        return jsonify(error='That is not a tag.'), 400
+    return jsonify(exists=checker.tag_exists(tag, HEADERS))
 
 
 def render_editor(values, name='', original=None, version=None, error=None):

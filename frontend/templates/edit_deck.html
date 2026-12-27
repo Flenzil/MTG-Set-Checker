@@ -26,7 +26,7 @@
 
   <p class="message" id="message" role="alert" {% if not error %}hidden{% endif %}>{{ error or '' }}</p>
 
-  <form class="editor" id="editor" method="POST" action="{{ url_for('edit_deck') }}" data-convert="{{ url_for('convert_deck') }}" data-preview="{{ url_for('preview_deck') }}" {% if error %}data-edited{% endif %}>
+  <form class="editor" id="editor" method="POST" action="{{ url_for('edit_deck') }}" data-convert="{{ url_for('convert_deck') }}" data-tags="{{ url_for('check_tag') }}" data-preview="{{ url_for('preview_deck') }}" {% if error %}data-edited{% endif %}>
     <input type="hidden" name="original" value="{{ original or '' }}">
     <input type="hidden" name="version" value="{{ version or '' }}">
     <input type="hidden" name="simple" value="{{ 'true' if values.simple else 'false' }}">
@@ -89,6 +89,7 @@
 
   <section class="preview" id="preview-results" aria-label="Preview" hidden>
     <p id="preview-status" role="status"></p>
+    <p id="tag-status" role="status" hidden></p>
     <ul class="warnings" hidden></ul>
     <ul class="cards"></ul>
   </section>
