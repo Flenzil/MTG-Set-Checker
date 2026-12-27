@@ -428,6 +428,11 @@ progress::-moz-progress-bar {
   overflow-wrap: anywhere;
 }
 
+.card-list .button {
+  display: flex;
+  align-items: center;
+}
+
 .deck-error {
   padding: 6px;
 }

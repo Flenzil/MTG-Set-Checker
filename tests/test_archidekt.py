@@ -76,6 +76,13 @@ class ArchidektTest(unittest.TestCase):
             self.assertTrue(f.read().endswith('Reaper:\n  archidekt: 2\n  type: warrior  # angry\n'))
         self.assertEqual(self.client.post('/archidekt/link', data={'id': '2', 'name': 'Gone'}).status_code, 400)
 
+    def test_results_link_to_archidekt(self):
+        sets = [{'name': 'X', 'code': 'x', 'icon': '', 'type': 'core', 'released': ''}]
+        with patch.object(checker, 'get_sets', return_value=sets):
+            page = self.client.get('/?set=x').text
+        self.assertEqual(page.count('https://archidekt.com/decks/'), 1)
+        self.assertIn('https://archidekt.com/decks/1"', page)
+
     def test_new_deck_from_archidekt(self):
         def card(colours, *categories):
             return {'categories': list(categories), 'card': {'oracleCard': {'name': 'X', 'colorIdentity': colours}}}

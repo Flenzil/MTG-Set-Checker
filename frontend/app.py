@@ -47,7 +47,7 @@ def index():
         sets=sets,
         selected=selected,
         selected_codes=[s['code'] for s in selected],
-        decks=list(checker.load_decks()),
+        decks={name: archidekt_id(deck) for name, deck in checker.load_decks().items()},
         extra_types=EXTRA_SET_TYPES,
         error=error,
     )
