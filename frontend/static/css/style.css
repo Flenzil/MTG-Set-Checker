@@ -301,7 +301,6 @@ progress::-moz-progress-bar {
 }
 
 .card {
-  position: relative;
   max-width: 315px;
 }
 
@@ -332,13 +331,63 @@ progress::-moz-progress-bar {
   text-align: center;
 }
 
+.card-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
 .flip {
-  position: absolute;
-  right: 10px;
-  bottom: 10px;
   padding: 6px 12px;
-  border-color: var(--paper);
   font-size: 0.875rem;
+}
+
+.pick {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 3px solid var(--ink);
+  background: var(--paper);
+  font-size: 0.875rem;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.pick:hover {
+  background: var(--hover);
+}
+
+.card:has(.pick :checked) a {
+  outline: 5px solid var(--ink);
+  outline-offset: 1px;
+}
+
+/* Stays in view while scrolling through its deck */
+.card-list {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 14px;
+  border: var(--border);
+  background: var(--paper);
+}
+
+.card-list textarea {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 3px solid var(--ink);
+  border-radius: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 0.9rem;
+  resize: vertical;
 }
 
 .deck-error {
@@ -378,5 +427,19 @@ progress::-moz-progress-bar {
     grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
     gap: 10px;
     padding: 10px;
+  }
+
+  .pick,
+  .flip {
+    padding: 4px 6px;
+    font-size: 0.75rem;
+  }
+
+  .card-list {
+    flex-wrap: wrap;
+  }
+
+  .card-list textarea {
+    flex-basis: 100%;
   }
 }

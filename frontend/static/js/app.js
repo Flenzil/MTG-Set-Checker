@@ -114,11 +114,47 @@ async function loadDecks() {
   }
 }
 
+/* Selected cards become a list that can be pasted into Archidekt's deck editor */
+const selectedCards = (section) => [...section.querySelectorAll('.pick input:checked')];
+
+function updateCardList(section) {
+  const cards = selectedCards(section);
+  section.querySelector('.card-list').hidden = cards.length === 0;
+  section.querySelector('.card-list textarea').value = cards.map((input) => input.value).join('\n');
+  section.querySelector('.copy').textContent = `Copy ${plural(cards.length, 'card')}`;
+}
+
+async function copyCardList(section) {
+  const list = section.querySelector('.card-list textarea');
+  const button = section.querySelector('.copy');
+  try {
+    await navigator.clipboard.writeText(list.value);
+    button.textContent = 'Copied';
+  } catch {
+    // Clipboard access needs localhost or HTTPS, so leave the text ready to copy by hand
+    list.focus();
+    list.select();
+    button.textContent = 'Press Ctrl+C';
+  }
+}
+
 if (results) {
+  results.addEventListener('change', (event) => {
+    if (event.target.matches('.pick input')) updateCardList(event.target.closest('.deck'));
+  });
   results.addEventListener('click', (event) => {
-    const button = event.target.closest('.flip');
+    const button = event.target.closest('button');
     if (!button) return;
-    for (const img of button.parentElement.querySelectorAll('img')) img.hidden = !img.hidden;
+    const section = button.closest('.deck');
+
+    if (button.matches('.flip')) {
+      for (const img of button.closest('.card').querySelectorAll('img')) img.hidden = !img.hidden;
+    } else if (button.matches('.copy')) {
+      copyCardList(section);
+    } else if (button.matches('.clear-cards')) {
+      for (const input of selectedCards(section)) input.checked = false;
+      updateCardList(section);
+    }
   });
   loadDecks();
 }

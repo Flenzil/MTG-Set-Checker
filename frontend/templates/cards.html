@@ -7,8 +7,13 @@
         <span class="card-missing">{{ card.name }}</span>
       {% endfor %}
     </a>
-    {% if card.img|length > 1 %}
-      <button type="button" class="flip" aria-label="Flip {{ card.name }}">Flip</button>
-    {% endif %}
+    <div class="card-actions">
+      <label class="pick">
+        <input type="checkbox" value="1x {{ card.name }} ({{ card.set }})" aria-label="Select {{ card.name }}"> Select
+      </label>
+      {% if card.img|length > 1 %}
+        <button type="button" class="flip" aria-label="Flip {{ card.name }}">Flip</button>
+      {% endif %}
+    </div>
   </li>
 {% endfor %}

@@ -206,6 +206,7 @@ def _parse_card(card: dict) -> dict:
     faces = [card] if 'image_uris' in card else card.get('card_faces', [])
     return {
         'name': card['name'],
+        'set': card['set'],
         'link': card['scryfall_uri'],
         'img': [face['image_uris']['normal'] for face in faces if 'image_uris' in face],
     }
