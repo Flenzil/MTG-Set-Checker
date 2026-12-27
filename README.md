@@ -23,7 +23,9 @@ pip install -r requirements.txt
 Searches are spaced out to respect [Scryfall's rate limits](https://scryfall.com/docs/api/rate-limits), so the first check of a set takes about half a second per deck. Results are then cached for an hour.
 
 ## Deck queries
-Each deck in deck_queries.yaml is either a set of fields, where a card needs to match any one of them:
+The Decks page lets you add, edit and delete decks with a form, a plain Scryfall search or YAML. It saves to deck_queries.yaml, changing only the lines of the deck you edited. Comments inside that deck are lost.
+
+You can also edit the file by hand. Each deck is either a set of fields, where a card needs to match any one of them:
 ```yaml
 Gornog, the Red Reaper:
   commander: red          # colours the deck can play

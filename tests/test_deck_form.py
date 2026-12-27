@@ -1,0 +1,52 @@
+import unittest
+
+from werkzeug.datastructures import MultiDict
+
+from src.deck_form import deck_from_values, values_from_deck, values_from_request
+from src.deck_store import DeckError
+
+
+class DeckFormTest(unittest.TestCase):
+    def test_simple_deck_survives_the_form(self):
+        deck = {
+            'commander': 'ink-treader',
+            'type': 'angel',
+            'oracle': ['gift', 'gains control'],
+            'mv': 1,
+            'exclude': {'type': ['wall', 'goblin']},
+        }
+        values = values_from_deck(deck)
+        self.assertEqual(values['mode'], 'form')
+        self.assertEqual(deck_from_values(values), deck)
+
+    def test_complex_decks_open_as_yaml(self):
+        for deck in [
+            {'all': [{'type': 'elf'}, {'mv': '>6'}]},
+            {'type': 'elf', 'prepend': 'id:g'},
+            {'type': 'elf', 'exclude': {'all': [{'type': 'elf'}]}},
+        ]:
+            with self.subTest(deck):
+                values = values_from_deck(deck)
+                self.assertEqual((values['mode'], values['simple']), ('yaml', False))
+                self.assertEqual(deck_from_values(values), deck)
+
+    def test_plain_search(self):
+        values = values_from_deck('id:r t:warrior')
+        self.assertEqual(values['mode'], 'search')
+        self.assertEqual(deck_from_values(values), 'id:r t:warrior')
+
+    def test_form_input_is_tidied(self):
+        values = values_from_request(MultiDict([
+            ('mode', 'form'), ('colour', 'g'), ('colour', 'w'),
+            ('match-oracle', '  "draw a card" \r\n\r\nscry\r\n'),
+        ]))
+        self.assertEqual(deck_from_values(values), {'commander': 'selesnya', 'oracle': ['draw a card', 'scry']})
+
+    def test_blank_and_broken(self):
+        self.assertIsNone(deck_from_values(values_from_request(MultiDict())))
+        with self.assertRaisesRegex(DeckError, 'line 2'):
+            deck_from_values(values_from_request(MultiDict({'mode': 'yaml', 'yaml': 'a: b\nc: d: e'})))
+
+
+if __name__ == '__main__':
+    unittest.main()

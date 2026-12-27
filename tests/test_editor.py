@@ -1,0 +1,56 @@
+import os
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from frontend.app import app
+from src import mtg_set_checker as checker
+
+
+class EditorTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        path = os.path.join(folder.name, 'decks.yaml')
+        with open(path, 'w') as f:
+            f.write('Elves:\n  type: elf\n')
+        patcher = patch.object(checker, 'DECKS_FILE', path)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.client = app.test_client()
+
+    def version(self):
+        page = self.client.get('/decks/edit?name=Elves').text
+        return page.split('name="version" value="')[1].split('"')[0]
+
+    def test_add_edit_delete(self):
+        new = self.client.post('/decks/edit', data={'name': 'Cats & <Dogs>', 'mode': 'search', 'search': 't:cat'})
+        self.assertEqual(new.status_code, 302)
+        self.assertIn('Cats &amp; &lt;Dogs&gt;', self.client.get('/decks').text)
+
+        self.client.post('/decks/edit', data={
+            'name': 'Elves', 'original': 'Elves', 'version': self.version(), 'mode': 'form', 'match-type': 'elf\r\ndruid'})
+        self.assertEqual(checker.load_decks()['Elves'], {'type': ['elf', 'druid']})
+
+        self.client.post('/decks/delete', data={'original': 'Elves', 'version': self.version()})
+        self.assertEqual(list(checker.load_decks()), ['Cats & <Dogs>'])
+
+    def test_rejected_save_keeps_what_was_typed(self):
+        response = self.client.post('/decks/edit', data={'name': 'Elves', 'mode': 'form', 'match-type': 'druid'})
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('already a deck called Elves', response.text)
+        self.assertIn('druid</textarea>', response.text)
+
+    def test_convert(self):
+        response = self.client.post('/decks/convert', data={'mode': 'form', 'colour': 'g', 'match-type': 'elf'})
+        self.assertEqual(response.json['search'], 'commander:green (type:elf)')
+        self.assertEqual(response.json['yaml'], 'commander: green\ntype: elf')
+        self.assertEqual(self.client.post('/decks/convert', data={'mode': 'yaml', 'yaml': '- a'}).status_code, 400)
+
+    def test_other_sites_cannot_submit(self):
+        response = self.client.post('/decks/delete', headers={'Origin': 'https://example.com'})
+        self.assertEqual(response.status_code, 403)
+
+
+if __name__ == '__main__':
+    unittest.main()

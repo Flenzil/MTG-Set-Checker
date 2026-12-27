@@ -1,0 +1,97 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ original or 'New deck' }} | MTG Set Checker{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/editor.js') }}" defer></script>
+{% endblock %}
+
+{% macro field_inputs(part) %}
+  <div class="fields">
+    {% for field, label, example in fields %}
+      <label class="field">
+        <span>{{ label }}</span>
+        <textarea name="{{ part }}-{{ field }}" rows="4" spellcheck="false" {% if part == 'match' %}placeholder="{{ example }}"{% endif %}>
+{{ values[part][field] }}</textarea>
+      </label>
+    {% endfor %}
+  </div>
+{% endmacro %}
+
+{% block content %}
+<main class="page">
+  <div class="page-title">
+    <h1>{{ original or 'New deck' }}</h1>
+  </div>
+
+  <p class="message" id="message" role="alert" {% if not error %}hidden{% endif %}>{{ error or '' }}</p>
+
+  <form class="editor" id="editor" method="POST" action="{{ url_for('edit_deck') }}" data-convert="{{ url_for('convert_deck') }}" {% if error %}data-edited{% endif %}>
+    <input type="hidden" name="original" value="{{ original or '' }}">
+    <input type="hidden" name="version" value="{{ version or '' }}">
+    <input type="hidden" name="simple" value="{{ 'true' if values.simple else 'false' }}">
+
+    <label class="field">
+      <span>Deck name</span>
+      <input type="text" name="name" value="{{ name }}" autocomplete="off" required>
+    </label>
+
+    <div class="choices" role="radiogroup" aria-label="Edit as">
+      {% for mode, label in [('form', 'Form'), ('search', 'Scryfall search'), ('yaml', 'YAML')] %}
+        <label><input type="radio" name="mode" value="{{ mode }}" autocomplete="off" {% if values.mode == mode %}checked{% endif %}> {{ label }}</label>
+      {% endfor %}
+    </div>
+
+    <div class="pane" data-mode="form">
+      <fieldset>
+        <legend>Deck colours</legend>
+        <p class="hint">Leave these empty to include cards of any colour.</p>
+        <div class="choices">
+          {% for letter, label in colours %}
+            <label><input type="checkbox" name="colour" value="{{ letter }}" autocomplete="off" {% if letter in values.colours %}checked{% endif %}> {{ label }}</label>
+          {% endfor %}
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Show cards matching any of these</legend>
+        <p class="hint">One per line.</p>
+        {{ field_inputs('match') }}
+      </fieldset>
+
+      <fieldset>
+        <legend>Never show cards matching any of these</legend>
+        <p class="hint">One per line.</p>
+        {{ field_inputs('exclude') }}
+      </fieldset>
+    </div>
+
+    <fieldset class="pane" data-mode="search">
+      <legend>Scryfall search</legend>
+      <p class="hint">Anything that works on scryfall.com. The sets you pick are added for you. <a href="https://scryfall.com/docs/syntax" target="_blank" rel="noopener">Search syntax</a></p>
+      <textarea name="search" rows="6" spellcheck="false" aria-label="Scryfall search">
+{{ values.search }}</textarea>
+    </fieldset>
+
+    <fieldset class="pane" data-mode="yaml">
+      <legend>YAML</legend>
+      <p class="hint">For decks that need nested all, any or exclude rules.</p>
+      <textarea name="yaml" rows="16" spellcheck="false" aria-label="YAML">
+{{ values.yaml }}</textarea>
+    </fieldset>
+
+    <div class="editor-actions">
+      <button type="submit">Save deck</button>
+      <a class="button secondary" href="{{ url_for('decks') }}">Cancel</a>
+    </div>
+  </form>
+
+  {% if original %}
+    <form class="delete" id="delete" method="POST" action="{{ url_for('delete_deck') }}">
+      <input type="hidden" name="original" value="{{ original }}">
+      <input type="hidden" name="version" value="{{ version }}">
+      <button type="submit" class="secondary">Delete deck</button>
+    </form>
+  {% endif %}
+</main>
+{% endblock %}

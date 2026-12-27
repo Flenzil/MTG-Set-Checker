@@ -1,5 +1,8 @@
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, abort, jsonify, redirect, render_template, request, url_for
 import os
+from urllib.parse import urlsplit
+
+from src import deck_form, deck_store
 from src import mtg_set_checker as checker
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -10,6 +13,14 @@ EXTRA_SET_TYPES = {'token', 'promo', 'memorabilia', 'minigame', 'alchemy', 'trea
 
 app = Flask(__name__, template_folder=os.path.join(BASE_DIR, 'templates'))
 app.debug = True
+
+
+@app.before_request
+def reject_other_sites():
+    """Stop other websites from submitting changes to the deck file."""
+    origin = request.headers.get('Origin')
+    if request.method == 'POST' and origin and urlsplit(origin).netloc != request.host:
+        abort(403)
 
 
 @app.route('/')
@@ -54,6 +65,80 @@ def deck():
         count=len(result['cards']),
         html=render_template('cards.html', cards=result['cards']),
         warnings=result['warnings'],
+    )
+
+
+@app.route('/decks')
+def decks():
+    queries = {name: checker.get_query(deck) for name, deck in checker.load_decks().items()}
+    return render_template('decks.html', queries=queries, saved=request.args.get('saved'))
+
+
+@app.route('/decks/edit')
+def edit_deck():
+    """The editor, for a new deck unless a name is given."""
+    name = request.args.get('name')
+    if name is None:
+        return render_editor(deck_form.blank_values())
+
+    decks = checker.load_decks()
+    if name not in decks:
+        return redirect(url_for('decks'))
+    return render_editor(
+        deck_form.values_from_deck(decks[name]),
+        name=name,
+        original=name,
+        version=deck_store.version(decks[name]),
+    )
+
+
+@app.route('/decks/edit', methods=['POST'])
+def save_deck():
+    name = ' '.join(request.form.get('name', '').split())
+    original = request.form.get('original') or None
+    version = request.form.get('version')
+    values = deck_form.values_from_request(request.form)
+    try:
+        deck_store.save_deck(name, deck_form.deck_from_values(values), original, version)
+    except deck_store.DeckError as e:
+        return render_editor(values, name=name, original=original, version=version, error=str(e)), 400
+    return redirect(url_for('decks', saved=name))
+
+
+@app.route('/decks/delete', methods=['POST'])
+def delete_deck():
+    name = request.form.get('original', '')
+    try:
+        deck_store.delete_deck(name, request.form.get('version', ''))
+    except deck_store.DeckError as e:
+        values = deck_form.values_from_request(request.form)
+        return render_editor(values, name=name, original=name, version=request.form.get('version'), error=str(e)), 400
+    return redirect(url_for('decks'))
+
+
+@app.route('/decks/convert', methods=['POST'])
+def convert_deck():
+    """Show the submitted deck in the editor's other formats."""
+    try:
+        deck = deck_form.deck_from_values(deck_form.values_from_request(request.form))
+        if deck is None:
+            return jsonify(deck_form.blank_values())
+        deck_store.check(deck)
+    except deck_store.DeckError as e:
+        return jsonify(error=str(e)), 400
+    return jsonify(deck_form.values_from_deck(deck))
+
+
+def render_editor(values, name='', original=None, version=None, error=None):
+    return render_template(
+        'edit_deck.html',
+        values=values,
+        name=name,
+        original=original,
+        version=version,
+        error=error,
+        colours=deck_form.COLOURS,
+        fields=deck_form.FIELDS,
     )
 
 

@@ -55,7 +55,7 @@
       <div id="results" data-url="{{ url_for('deck') }}">
         {% for name in decks %}
           <details class="deck" id="deck-{{ loop.index }}" data-name="{{ name }}" open hidden>
-            <summary><h2>{{ name }}</h2> <span class="count"></span></summary>
+            <summary><h2>{{ name }}</h2> <span class="count"></span> <a class="edit" href="{{ url_for('edit_deck', name=name) }}">Edit</a></summary>
             <ul class="warnings" hidden></ul>
             <ul class="cards"></ul>
             <div class="card-list" hidden>
