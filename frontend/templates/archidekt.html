@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+
+{% block title %}Archidekt decks | MTG Set Checker{% endblock %}
+
+{% block content %}
+<main class="page">
+  <div class="page-title">
+    <h1>Archidekt decks</h1>
+  </div>
+
+  {% if error %}
+    <p class="message" role="alert">{{ error }}</p>
+  {% endif %}
+
+  <form class="user-search" method="POST" action="{{ url_for('set_archidekt_user') }}">
+    <label class="field">
+      <span>Archidekt username</span>
+      <input type="text" name="username" value="{{ username }}" autocomplete="off" spellcheck="false" required>
+    </label>
+    <button type="submit">Find decks</button>
+  </form>
+
+  {% if found %}
+    <ul class="deck-list">
+      {% for deck in found %}
+        <li class="found-deck">
+          <div>
+            <h2>{{ deck.name }}</h2>
+            <p><a href="https://archidekt.com/decks/{{ deck.id }}" target="_blank" rel="noopener">Open in Archidekt</a></p>
+          </div>
+          {% if deck.linked %}
+            <p>Linked to <a href="{{ url_for('edit_deck', name=deck.linked) }}">{{ deck.linked }}</a></p>
+          {% elif deck.guess %}
+            <p>Not linked. Looks like {{ deck.guess }}.</p>
+          {% else %}
+            <p>Not linked</p>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  {% elif username and not error %}
+    <p>{{ username }} has no public decks. Private decks can't be found.</p>
+  {% else %}
+    <p>Only public decks can be found.</p>
+  {% endif %}
+</main>
+{% endblock %}

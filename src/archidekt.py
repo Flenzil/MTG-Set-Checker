@@ -1,0 +1,87 @@
+"""Read public decks from Archidekt.
+
+Archidekt's API is unofficial and undocumented, so anything that goes wrong is
+raised as an ArchidektError for the rest of the app to carry on without.
+"""
+import re
+import threading
+import time
+
+import requests
+
+API = 'https://archidekt.com/api/decks'
+REQUEST_INTERVAL = 0.5
+# Short, so that changes made on Archidekt show up soon
+CACHE_SECONDS = 5 * 60
+MAX_PAGES = 10
+
+_lock = threading.Lock()
+_next_request = 0.0
+_cache = {}
+
+
+class ArchidektError(Exception):
+    pass
+
+
+def find_decks(username: str, headers: dict) -> list[dict]:
+    """The ID and name of each of a user's public decks, most recent first."""
+    decks = []
+    for page in range(1, MAX_PAGES + 1):
+        data = _get(f'{API}/v3/', headers, {'ownerUsername': username, 'pageSize': 50, 'page': page})
+        try:
+            if data['count'] < 0:
+                raise ArchidektError(f'Archidekt has no user called {username}.')
+            decks += [{'id': int(deck['id']), 'name': deck['name']} for deck in data['results']]
+        except (KeyError, TypeError, ValueError) as e:
+            raise ArchidektError("Archidekt's reply wasn't in the expected format.") from e
+        if not data.get('next'):
+            break
+    return decks
+
+
+def guess_match(name: str, candidates: list[str]) -> str | None:
+    """The candidate that looks like the same deck, going by name.
+
+    'Gornog' and 'Gornog warriors' both match 'Gornog, the Red Reaper'.
+    """
+    words = _words(name)
+    for candidate in candidates:
+        if _words(candidate) == words:
+            return candidate
+    for candidate in candidates:
+        short_name = _words(candidate.split(',')[0])
+        if short_name and set(short_name) <= set(words):
+            return candidate
+    return None
+
+
+def _words(name: str) -> list[str]:
+    return re.findall(r'\w+', name.casefold())
+
+
+def _get(url: str, headers: dict, params: dict | None = None) -> dict:
+    global _next_request
+
+    key = (url, tuple((params or {}).items()))
+    # Requests take turns, so a repeated one finds the first one's answer
+    with _lock:
+        expires, data = _cache.get(key, (0, None))
+        if time.monotonic() < expires:
+            return data
+
+        time.sleep(max(0, _next_request - time.monotonic()))
+        try:
+            response = requests.get(url, headers=headers, params=params, timeout=20)
+            if response.status_code == 404:
+                raise ArchidektError("Archidekt couldn't find that deck. It may be private.")
+            if response.status_code != 200:
+                raise ArchidektError(f'Archidekt returned an error ({response.status_code}).')
+            data = response.json()
+        except requests.RequestException as e:
+            raise ArchidektError("Couldn't reach Archidekt.") from e
+        finally:
+            _next_request = time.monotonic() + REQUEST_INTERVAL
+
+        _cache[key] = (time.monotonic() + CACHE_SECONDS, data)
+        return data

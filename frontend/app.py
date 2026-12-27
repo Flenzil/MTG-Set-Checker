@@ -3,7 +3,7 @@ import os
 import re
 from urllib.parse import urlsplit
 
-from src import deck_form, deck_store
+from src import archidekt, config, deck_form, deck_store
 from src import mtg_set_checker as checker
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -156,6 +156,45 @@ def check_tag():
     if not re.fullmatch(r'[\w-]+', tag):
         return jsonify(error='That is not a tag.'), 400
     return jsonify(exists=checker.tag_exists(tag, HEADERS))
+
+
+@app.route('/archidekt')
+def archidekt_decks():
+    return render_archidekt(config.load().get('archidekt_user', ''))
+
+
+@app.route('/archidekt', methods=['POST'])
+def set_archidekt_user():
+    username = request.form.get('username', '').strip()
+    try:
+        archidekt.find_decks(username, HEADERS)
+    except archidekt.ArchidektError as e:
+        return render_archidekt(username, error=str(e)), 400
+    config.save(archidekt_user=username)
+    return redirect(url_for('archidekt_decks'))
+
+
+def render_archidekt(username, error=None):
+    """A user's Archidekt decks, and which of our decks each is linked to."""
+    found = []
+    if username and not error:
+        try:
+            found = archidekt.find_decks(username, HEADERS)
+        except archidekt.ArchidektError as e:
+            error = str(e)
+
+    ids = {name: archidekt_id(deck) for name, deck in checker.load_decks().items()}
+    linked = {id: name for name, id in ids.items() if id}
+    unlinked = [name for name, id in ids.items() if not id]
+    found = [
+        deck | {'linked': linked.get(deck['id']), 'guess': archidekt.guess_match(deck['name'], unlinked)}
+        for deck in found
+    ]
+    return render_template('archidekt.html', username=username, found=found, unlinked=unlinked, error=error)
+
+
+def archidekt_id(deck):
+    return deck.get('archidekt') if isinstance(deck, dict) else None
 
 
 def render_editor(values, name='', original=None, version=None, error=None):

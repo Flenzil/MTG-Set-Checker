@@ -488,14 +488,14 @@ progress::-moz-progress-bar {
   border-top: var(--border);
 }
 
-.deck-list a {
+.deck-list > li > a {
   display: block;
   padding: 14px 18px;
   color: inherit;
   text-decoration: none;
 }
 
-.deck-list a:hover {
+.deck-list > li > a:hover {
   background: var(--hover);
 }
 
@@ -504,6 +504,31 @@ progress::-moz-progress-bar {
   color: var(--muted);
   font-size: 0.875rem;
   overflow-wrap: anywhere;
+}
+
+.user-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  margin-bottom: 24px;
+}
+
+.user-search .field {
+  flex: 1 1 240px;
+}
+
+.found-deck {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding: 14px 18px;
+}
+
+.found-deck a {
+  color: inherit;
 }
 
 .editor {

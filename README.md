@@ -22,6 +22,9 @@ pip install -r requirements.txt
 
 Searches are spaced out to respect [Scryfall's rate limits](https://scryfall.com/docs/api/rate-limits), so the first check of a set takes about half a second per deck. Results are then cached for an hour.
 
+## Archidekt
+"Find on Archidekt" on the Decks page lists a user's public Archidekt decks and which of your decks they are linked to. The username is remembered in config.yaml. This only reads from Archidekt, using an unofficial API that could change.
+
 ## Deck queries
 The Decks page lets you add, edit and delete decks with a form, a plain Scryfall search or YAML. Preview shows what a deck matches before you save it, and points out tags that no card has. Decks are saved to deck_queries.yaml, changing only the lines of the deck you edited. Comments inside that deck are lost.
 
