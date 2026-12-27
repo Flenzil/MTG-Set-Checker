@@ -1,0 +1,51 @@
+import unittest
+from unittest.mock import patch
+
+from src import mtg_set_checker as checker
+
+
+class Response:
+    headers = {}
+
+    def __init__(self, status_code, data):
+        self.status_code = status_code
+        self.data = data
+
+    def json(self):
+        return self.data
+
+
+def card(name):
+    return {'name': name, 'set': 'x', 'scryfall_uri': '', 'image_uris': {'normal': ''}}
+
+
+class SearchTest(unittest.TestCase):
+    def setUp(self):
+        checker._cache.clear()
+        interval = patch.object(checker, 'REQUEST_INTERVAL', 0)
+        interval.start()
+        self.addCleanup(interval.stop)
+
+    def search(self, *responses):
+        with patch.object(checker.requests, 'get', side_effect=responses):
+            return checker.get_deck_cards({'type': 'elf'}, ['x'], {})
+
+    def test_collects_every_page(self):
+        result = self.search(
+            Response(200, {'data': [card('A')], 'next_page': 'https://next', 'warnings': ['Bad term']}),
+            Response(200, {'data': [card('B')]}),
+        )
+        self.assertEqual([c['name'] for c in result['cards']], ['A', 'B'])
+        self.assertEqual(result['warnings'], ['Bad term'])
+
+    def test_no_matches_keeps_warnings(self):
+        result = self.search(Response(404, {'object': 'error', 'warnings': ['Bad term']}))
+        self.assertEqual(result, {'cards': [], 'warnings': ['Bad term']})
+
+    def test_bad_query_is_an_error(self):
+        with self.assertRaisesRegex(checker.ScryfallError, 'Unclosed'):
+            self.search(Response(400, {'object': 'error', 'details': 'Unclosed'}))
+
+
+if __name__ == '__main__':
+    unittest.main()

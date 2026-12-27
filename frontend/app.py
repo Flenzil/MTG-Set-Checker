@@ -44,13 +44,17 @@ def deck():
         return jsonify(error='Unknown deck or no sets selected.'), 400
 
     try:
-        cards = checker.get_deck_cards(decks[name], codes, HEADERS)
+        result = checker.get_deck_cards(decks[name], codes, HEADERS)
     except checker.RateLimited as e:
         return jsonify(error=str(e), retry_after=e.retry_after), 429
     except checker.ScryfallError as e:
         return jsonify(error=str(e)), 502
 
-    return jsonify(count=len(cards), html=render_template('cards.html', cards=cards))
+    return jsonify(
+        count=len(result['cards']),
+        html=render_template('cards.html', cards=result['cards']),
+        warnings=result['warnings'],
+    )
 
 
 if __name__ == '__main__':

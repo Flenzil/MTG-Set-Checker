@@ -150,8 +150,11 @@ def load_decks() -> dict[str, dict]:
         return yaml.safe_load(f) or {}
 
 
-def get_deck_cards(deck: dict, setlist: list[str], headers: dict) -> list[dict]:
-    """Return the new cards in the given sets that match a single deck's query."""
+def get_deck_cards(deck: dict, setlist: list[str], headers: dict) -> dict:
+    """Find the new cards in the given sets that match a single deck's query.
+
+    Returns the cards, plus any warnings from Scryfall about the query.
+    """
     sets = 'set:' + ' or set:'.join(setlist)
     query = f'({get_query(deck)}) ({sets}) not:reprint not:token (legal:commander or date>today)'
 
@@ -160,18 +163,20 @@ def get_deck_cards(deck: dict, setlist: list[str], headers: dict) -> list[dict]:
         return cached
 
     cards = []
+    warnings = []
     url = f"{API}/cards/search"
     params = {"order": "rarity", "q": query}
     while url:
         data = _request(url, headers, params)
-        if data is None:
-            break
         cards.extend(_parse_card(card) for card in data['data'])
+        # Every page repeats the same warnings
+        warnings = data.get('warnings') or warnings
         # next_page already contains the full query string
         url, params = data.get('next_page'), None
 
-    _cache_set(query, cards)
-    return cards
+    result = {'cards': cards, 'warnings': warnings}
+    _cache_set(query, result)
+    return result
 
 
 def get_sets(headers: dict) -> list[dict]:
@@ -179,7 +184,7 @@ def get_sets(headers: dict) -> list[dict]:
     if cached is not None:
         return cached
 
-    data = _request(f"{API}/sets", headers) or {'data': []}
+    data = _request(f"{API}/sets", headers)
     sets = [
         {
             'name': obj['name'],
@@ -206,8 +211,8 @@ def _parse_card(card: dict) -> dict:
     }
 
 
-def _request(url: str, headers: dict, params: dict | None = None) -> dict | None:
-    """GET from Scryfall within its rate limit. Returns None if nothing matched."""
+def _request(url: str, headers: dict, params: dict | None = None) -> dict:
+    """GET from Scryfall within its rate limit."""
     global _next_request, _blocked_until
 
     with _rate_lock:
@@ -224,12 +229,13 @@ def _request(url: str, headers: dict, params: dict | None = None) -> dict | None
             wait = int(retry_after) if retry_after.isdigit() else 60
             _blocked_until = time.monotonic() + wait
             raise RateLimited(wait)
-        if response.status_code == 404:
-            return None
         data = response.json()
     except requests.RequestException as e:
         raise ScryfallError("Couldn't reach Scryfall.") from e
 
+    if response.status_code == 404:
+        # Nothing matched, which Scryfall reports as an error
+        return {'data': [], 'warnings': data.get('warnings')}
     if data.get('object') == 'error':
         raise ScryfallError(data.get('details', 'Scryfall returned an error.'))
     return data

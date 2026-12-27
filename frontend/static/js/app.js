@@ -74,6 +74,16 @@ function showDeck(section, countText) {
   $('deck-nav').append(link);
 }
 
+function showWarnings(section, warnings) {
+  const list = section.querySelector('.warnings');
+  list.replaceChildren(...warnings.map((warning) => {
+    const item = document.createElement('li');
+    item.textContent = warning;
+    return item;
+  }));
+  list.hidden = warnings.length === 0;
+}
+
 async function loadDecks() {
   const sections = [...results.querySelectorAll('.deck')];
   const empty = [];
@@ -84,13 +94,16 @@ async function loadDecks() {
   for (const [i, section] of sections.entries()) {
     $('status').textContent = `Checking ${section.dataset.name} (${i + 1} of ${sections.length})`;
     try {
-      const { count, html } = await fetchDeck(section.dataset.name);
-      if (count) {
+      const { count, html, warnings } = await fetchDeck(section.dataset.name);
+      if (count || warnings.length) {
         section.querySelector('.cards').innerHTML = html;
+        showWarnings(section, warnings);
         showDeck(section, String(count));
+      }
+      if (count) {
         total += count;
         matched++;
-      } else {
+      } else if (!warnings.length) {
         empty.push(section.dataset.name);
       }
     } catch (error) {

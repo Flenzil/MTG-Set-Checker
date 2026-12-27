@@ -390,6 +390,18 @@ progress::-moz-progress-bar {
   resize: vertical;
 }
 
+.cards:empty {
+  display: none;
+}
+
+.warnings {
+  margin: 0 0 14px;
+  padding: 12px 12px 12px 36px;
+  border: 3px solid var(--ink);
+  font-weight: bold;
+  overflow-wrap: anywhere;
+}
+
 .deck-error {
   padding: 6px;
 }

@@ -61,6 +61,7 @@
             {% for name in decks %}
               <details class="deck" id="deck-{{ loop.index }}" data-name="{{ name }}" open hidden>
                 <summary><h2>{{ name }}</h2> <span class="count"></span></summary>
+                <ul class="warnings" hidden></ul>
                 <ul class="cards"></ul>
                 <div class="card-list" hidden>
                   <textarea rows="3" readonly aria-label="Selected cards for {{ name }}"></textarea>
