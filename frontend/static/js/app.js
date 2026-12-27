@@ -160,9 +160,7 @@ if (results) {
     if (!button) return;
     const section = button.closest('.deck');
 
-    if (button.matches('.flip')) {
-      for (const img of button.closest('.card').querySelectorAll('img')) img.hidden = !img.hidden;
-    } else if (button.matches('.copy')) {
+    if (button.matches('.copy')) {
       copyCardList(section);
     } else if (button.matches('.clear-cards')) {
       for (const input of selectedCards(section)) input.checked = false;

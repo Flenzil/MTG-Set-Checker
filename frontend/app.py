@@ -24,7 +24,7 @@ def index():
     selected = [s for s in sets if s['code'] in codes]
 
     return render_template(
-        'base.html',
+        'index.html',
         sets=sets,
         selected=selected,
         selected_codes=[s['code'] for s in selected],

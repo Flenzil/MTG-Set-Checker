@@ -3,78 +3,15 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{% if selected %}{{ selected|map(attribute='name')|join(', ') }} | {% endif %}MTG Set Checker</title>
+    <title>{% block title %}MTG Set Checker{% endblock %}</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-    <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/cards.js') }}" defer></script>
+    {% block scripts %}{% endblock %}
   </head>
   <body>
     <header class="site-header">
       <a href="{{ url_for('index') }}">MTG Set Checker</a>
     </header>
-
-    <div class="layout">
-      <form class="picker" method="GET" action="{{ url_for('index') }}">
-        <h2>Sets</h2>
-        <input type="search" id="set-filter" placeholder="Name or code" aria-label="Filter sets by name or code" autocomplete="off">
-        <label class="extras"><input type="checkbox" id="show-extras"> Show tokens, promos &amp; extras</label>
-
-        <div class="set-list" id="set-list">
-          {% for s in sets %}
-            <label class="set" data-search="{{ s.name|lower }} {{ s.code }}" {% if s.type in extra_types %}data-extra{% if s.code not in selected_codes %} hidden{% endif %}{% endif %}>
-              <input type="checkbox" name="set" value="{{ s.code }}" autocomplete="off" {% if s.code in selected_codes %}checked{% endif %}>
-              <img src="{{ s.icon }}" alt="" width="22" height="22" loading="lazy">
-              <span class="set-name">{{ s.name }}</span>
-              <span class="set-meta">{{ s.code|upper }} {{ s.released[:4] }}</span>
-            </label>
-          {% endfor %}
-          <p id="no-sets" hidden>No sets match.</p>
-        </div>
-
-        <div class="picker-actions">
-          <button type="submit" id="submit">Check sets</button>
-          <button type="button" id="clear" class="secondary">Clear</button>
-        </div>
-      </form>
-
-      <main>
-        {% if error %}
-          <div class="notice" role="alert">
-            <h1>The set list didn't load</h1>
-            <p>{{ error }} Wait a minute, then reload the page.</p>
-          </div>
-        {% elif not selected %}
-          <div class="notice">
-            <h1>Pick a set to check</h1>
-            <p>Tick one or more sets to see which of their new cards suit your {{ decks|length }} decks.</p>
-          </div>
-        {% else %}
-          <h1>{{ selected|map(attribute='name')|join(' + ') }}</h1>
-
-          <div class="status">
-            <p id="status" role="status">Checking {{ decks|length }} decks</p>
-            <progress id="progress" max="{{ decks|length }}" value="0" aria-label="Decks checked"></progress>
-          </div>
-
-          <nav class="deck-nav" id="deck-nav" aria-label="Decks with matches"></nav>
-
-          <div id="results" data-url="{{ url_for('deck') }}">
-            {% for name in decks %}
-              <details class="deck" id="deck-{{ loop.index }}" data-name="{{ name }}" open hidden>
-                <summary><h2>{{ name }}</h2> <span class="count"></span></summary>
-                <ul class="warnings" hidden></ul>
-                <ul class="cards"></ul>
-                <div class="card-list" hidden>
-                  <textarea rows="3" readonly aria-label="Selected cards for {{ name }}"></textarea>
-                  <button type="button" class="copy">Copy</button>
-                  <button type="button" class="clear-cards secondary">Clear</button>
-                </div>
-              </details>
-            {% endfor %}
-          </div>
-
-          <p id="empty-decks" class="empty-decks" hidden></p>
-        {% endif %}
-      </main>
-    </div>
+    {% block content %}{% endblock %}
   </body>
 </html>
