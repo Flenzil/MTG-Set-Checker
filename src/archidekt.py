@@ -15,6 +15,8 @@ REQUEST_INTERVAL = 0.5
 CACHE_SECONDS = 5 * 60
 MAX_PAGES = 10
 
+COLOURS = {'White': 'w', 'Blue': 'u', 'Black': 'b', 'Red': 'r', 'Green': 'g'}
+
 _lock = threading.Lock()
 _next_request = 0.0
 _cache = {}
@@ -38,6 +40,23 @@ def find_decks(username: str, headers: dict) -> list[dict]:
         if not data.get('next'):
             break
     return decks
+
+
+def get_deck(deck_id: int, headers: dict) -> dict:
+    """A deck's name, and the letters of its commanders' colours."""
+    data = _get(f'{API}/{deck_id}/', headers)
+    try:
+        commanders = [
+            card['card']['oracleCard'] for card in data['cards']
+            if 'Commander' in (card['categories'] or []) and not card.get('deletedAt')
+        ]
+        identity = {COLOURS[colour] for card in commanders for colour in card['colorIdentity']}
+        return {
+            'name': data['name'],
+            'colours': sorted(identity) or (['c'] if commanders else []),
+        }
+    except (KeyError, TypeError) as e:
+        raise ArchidektError("Archidekt's reply wasn't in the expected format.") from e
 
 
 def guess_match(name: str, candidates: list[str]) -> str | None:

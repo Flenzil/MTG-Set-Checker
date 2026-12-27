@@ -527,7 +527,29 @@ progress::-moz-progress-bar {
   padding: 14px 18px;
 }
 
-.found-deck a {
+.found-deck > :first-child {
+  flex: 1 1 240px;
+}
+
+.link-deck {
+  display: flex;
+  flex: 1 1 auto;
+}
+
+.found-deck select {
+  flex: 1;
+  width: 270px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 3px solid var(--ink);
+  border-right: 0;
+  border-radius: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 1rem;
+}
+
+.found-deck a:not(.button) {
   color: inherit;
 }
 

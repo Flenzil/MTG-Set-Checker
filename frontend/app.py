@@ -81,7 +81,7 @@ def edit_deck():
     """The editor, for a new deck unless a name is given."""
     name = request.args.get('name')
     if name is None:
-        return render_editor(deck_form.blank_values())
+        return new_deck(request.args.get('archidekt', type=int))
 
     decks = checker.load_decks()
     if name not in decks:
@@ -92,6 +92,21 @@ def edit_deck():
         original=name,
         version=deck_store.version(decks[name]),
     )
+
+
+def new_deck(deck_id):
+    """A blank editor, or one started from an Archidekt deck."""
+    values = deck_form.blank_values()
+    if deck_id is None:
+        return render_editor(values)
+
+    values['archidekt'] = str(deck_id)
+    try:
+        found = archidekt.get_deck(deck_id, HEADERS)
+    except archidekt.ArchidektError as e:
+        return render_editor(values, error=f'{e} You can still fill in the deck yourself.')
+    values['colours'] = found['colours']
+    return render_editor(values, name=found['name'])
 
 
 @app.route('/decks/edit', methods=['POST'])
@@ -174,14 +189,23 @@ def set_archidekt_user():
     return redirect(url_for('archidekt_decks'))
 
 
+@app.route('/archidekt/link', methods=['POST'])
+def link_deck():
+    try:
+        deck_store.link_deck(request.form.get('name', ''), request.form.get('id', type=int))
+    except deck_store.DeckError as e:
+        return render_archidekt(config.load().get('archidekt_user', ''), error=str(e)), 400
+    return redirect(url_for('archidekt_decks'))
+
+
 def render_archidekt(username, error=None):
     """A user's Archidekt decks, and which of our decks each is linked to."""
     found = []
-    if username and not error:
+    if username:
         try:
             found = archidekt.find_decks(username, HEADERS)
         except archidekt.ArchidektError as e:
-            error = str(e)
+            error = error or str(e)
 
     ids = {name: archidekt_id(deck) for name, deck in checker.load_decks().items()}
     linked = {id: name for name, id in ids.items() if id}

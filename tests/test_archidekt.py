@@ -67,7 +67,30 @@ class ArchidektTest(unittest.TestCase):
             page = self.client.post('/archidekt', data={'username': 'me'}, follow_redirects=True).text
         self.assertEqual(config.load(), {'archidekt_user': 'me'})
         self.assertIn('Linked to <a href="/decks/edit?name=Elves">', page)
-        self.assertIn('Looks like Gornog, the Red Reaper', page)
+        self.assertIn('<option selected>Gornog, the Red Reaper</option>', page)
+
+    def test_link(self):
+        with self.replies(Response({'count': 0, 'results': []})):
+            self.client.post('/archidekt/link', data={'id': '2', 'name': 'Gornog, the Red Reaper'})
+        with open(self.path) as f:
+            self.assertTrue(f.read().endswith('Reaper:\n  archidekt: 2\n  type: warrior  # angry\n'))
+        self.assertEqual(self.client.post('/archidekt/link', data={'id': '2', 'name': 'Gone'}).status_code, 400)
+
+    def test_new_deck_from_archidekt(self):
+        def card(colours, *categories):
+            return {'categories': list(categories), 'card': {'oracleCard': {'name': 'X', 'colorIdentity': colours}}}
+
+        deck = {'name': 'Partners', 'cards': [card(['Red'], 'Commander'), card(['Blue'], 'Commander'), card(['Green'], 'Ramp')]}
+        with self.replies(Response(deck)):
+            self.assertEqual(archidekt.get_deck(5, {}), {'name': 'Partners', 'colours': ['r', 'u']})
+            page = self.client.get('/decks/edit?archidekt=5').text  # cached
+        self.assertIn('value="Partners"', page)
+        self.assertEqual(page.count('checked'), 3)  # two colours and the form view
+
+        with self.replies(Response({}, 404)):
+            page = self.client.get('/decks/edit?archidekt=6')
+        self.assertEqual(page.status_code, 200)
+        self.assertIn('It may be private', page.text)
 
 
 if __name__ == '__main__':

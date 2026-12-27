@@ -30,10 +30,22 @@
           </div>
           {% if deck.linked %}
             <p>Linked to <a href="{{ url_for('edit_deck', name=deck.linked) }}">{{ deck.linked }}</a></p>
-          {% elif deck.guess %}
-            <p>Not linked. Looks like {{ deck.guess }}.</p>
           {% else %}
-            <p>Not linked</p>
+            <div class="editor-actions">
+              {% if unlinked %}
+                <form class="link-deck" method="POST" action="{{ url_for('link_deck') }}">
+                  <input type="hidden" name="id" value="{{ deck.id }}">
+                  <select name="name" aria-label="Link {{ deck.name }} to" autocomplete="off" required>
+                    <option value="">Link to a deck</option>
+                    {% for name in unlinked %}
+                      <option {% if name == deck.guess %}selected{% endif %}>{{ name }}</option>
+                    {% endfor %}
+                  </select>
+                  <button type="submit" aria-label="Link {{ deck.name }}">Link</button>
+                </form>
+              {% endif %}
+              <a class="button secondary" href="{{ url_for('edit_deck', archidekt=deck.id) }}">Add as new deck</a>
+            </div>
           {% endif %}
         </li>
       {% endfor %}

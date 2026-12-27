@@ -86,6 +86,25 @@ def save_deck(name: str, deck, original: str | None = None, opened_version: str 
     _write(text, decks)
 
 
+def link_deck(name: str, archidekt_id: int) -> None:
+    """Link a deck to an Archidekt deck, leaving its rules as they are written."""
+    text, decks = _read()
+    if name not in decks:
+        raise DeckError(f'{name} is no longer in the deck file.')
+    deck = decks[name]
+    if not isinstance(deck, dict) or 'archidekt' in deck or not deck:
+        rules = deck if isinstance(deck, dict) else {'search': deck}
+        save_deck(name, {**rules, 'archidekt': archidekt_id}, name, version(deck))
+        return
+
+    root = yaml.compose(text, Loader=yaml.SafeLoader)
+    rules = next(value for key, value in root.value if key.value == name)
+    start = rules.value[0][0].start_mark
+    line = f'archidekt: {archidekt_id}\n{" " * start.column}'
+    decks[name] = {'archidekt': archidekt_id, **deck}
+    _write(text[:start.index] + line + text[start.index:], decks)
+
+
 def delete_deck(name: str, opened_version: str) -> None:
     text, decks = _read()
     _check_unchanged(decks, name, opened_version)
