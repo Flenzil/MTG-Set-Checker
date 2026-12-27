@@ -82,7 +82,7 @@ def get_query(deck):
         query = f'commander:{deck["commander"]} {query}'
 
     if 'exclude' in deck:
-        query = f'{query} -{build_query(deck["exclude"])}'
+        query = f'{query} -{build_group(deck["exclude"])}'
 
     if 'prepend' in deck:
         query = deck['prepend'] + ' ' + query
@@ -94,50 +94,42 @@ def get_query(deck):
 
 
 def build_query(node):
-    if isinstance(node, dict):
-        parts = []
+    return " or ".join(build_terms(node))
 
-        for key, value in node.items():
 
-            if key == "all":
-                parts.append(
-                    "(" + " ".join(build_query(x) for x in value) + ")"
-                )
+def build_group(node):
+    """Like build_query, but bracketed if needed so it can sit next to other terms."""
+    terms = build_terms(node)
+    return terms[0] if len(terms) == 1 else "(" + " or ".join(terms) + ")"
 
-            elif key == "any":
-                if isinstance(value, list):
-                    parts.append(
-                        "(" + " or ".join(build_query(x) for x in value) + ")"
-                    )
-                else:
-                    # object containing fields
-                    terms = []
 
-                    for field, vals in value.items():
+def build_terms(node):
+    if not isinstance(node, dict):
+        raise TypeError(node)
 
-                        if not isinstance(vals, list):
-                            vals = [vals]
+    terms = []
 
-                        terms.append(
-                            "(" + " or ".join(f"{field}{operator(v)}{encapsulate_string(v)}" for v in vals) + ")"
-                        )
+    for key, value in node.items():
 
-                    parts.append("(" + " ".join(terms) + ")")
+        if key == "all":
+            terms.append("(" + " ".join(build_group(x) for x in value) + ")")
 
-            elif key in ('commander', 'exclude', 'prepend', 'append'):
-                continue
-
+        elif key == "any":
+            if isinstance(value, list):
+                terms.append("(" + " or ".join(build_query(x) for x in value) + ")")
             else:
+                # object containing fields
+                fields = [build_query({field: vals}) for field, vals in value.items()]
+                terms.append("(" + " ".join(f"({field})" for field in fields) + ")")
 
-                if isinstance(value, list):
-                    parts.append(" or ".join(f'{key}{operator(v)}{encapsulate_string(v)}' for v in value))
-                else:
-                    parts.append(f"{key}{operator(value)}{encapsulate_string(value)}")
+        elif key in ('commander', 'exclude', 'prepend', 'append'):
+            continue
 
-        query = " or ".join(parts)
-        return query
+        else:
+            values = value if isinstance(value, list) else [value]
+            terms.extend(f"{key}{operator(v)}{encapsulate_string(v)}" for v in values)
 
-    raise TypeError(node)
+    return terms
 
 
 def operator(string):
