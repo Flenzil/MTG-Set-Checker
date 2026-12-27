@@ -112,15 +112,10 @@ def build_terms(node):
     for key, value in node.items():
 
         if key == "all":
-            terms.append("(" + " ".join(build_group(x) for x in value) + ")")
+            terms.append("(" + " ".join(build_group(x) for x in as_nodes(value)) + ")")
 
         elif key == "any":
-            if isinstance(value, list):
-                terms.append("(" + " or ".join(build_query(x) for x in value) + ")")
-            else:
-                # object containing fields
-                fields = [build_query({field: vals}) for field, vals in value.items()]
-                terms.append("(" + " ".join(f"({field})" for field in fields) + ")")
+            terms.append("(" + " or ".join(build_query(x) for x in as_nodes(value)) + ")")
 
         elif key in ('commander', 'exclude', 'prepend', 'append'):
             continue
@@ -130,6 +125,13 @@ def build_terms(node):
             terms.extend(f"{key}{operator(v)}{encapsulate_string(v)}" for v in values)
 
     return terms
+
+
+def as_nodes(value):
+    """all and any accept either a list of nodes or a mapping of fields."""
+    if isinstance(value, dict):
+        return [{field: v} for field, v in value.items()]
+    return value
 
 
 def operator(string):

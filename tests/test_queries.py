@@ -24,6 +24,16 @@ class AllTest(unittest.TestCase):
             '((type:elf or type:wall) mv>6)',
         )
 
+    def test_fields_must_all_match(self):
+        self.assertEqual(build_query({'all': {'type': 'elf', 'oracle': 'elf'}}), '(type:elf oracle:elf)')
+
+
+class AnyTest(unittest.TestCase):
+    def test_list_and_fields_mean_the_same(self):
+        expected = '(type:elf or oracle:elf)'
+        self.assertEqual(build_query({'any': [{'type': 'elf'}, {'oracle': 'elf'}]}), expected)
+        self.assertEqual(build_query({'any': {'type': 'elf', 'oracle': 'elf'}}), expected)
+
 
 if __name__ == '__main__':
     unittest.main()
