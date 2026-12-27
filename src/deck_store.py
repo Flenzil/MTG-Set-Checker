@@ -86,23 +86,32 @@ def save_deck(name: str, deck, original: str | None = None, opened_version: str 
     _write(text, decks)
 
 
-def link_deck(name: str, archidekt_id: int) -> None:
-    """Link a deck to an Archidekt deck, leaving its rules as they are written."""
+def link_decks(links: dict[str, int]) -> None:
+    """Link decks to Archidekt decks, leaving their rules as they are written.
+
+    Either all of the links are saved or none are.
+    """
     text, decks = _read()
-    if name not in decks:
-        raise DeckError(f'{name} is no longer in the deck file.')
-    deck = decks[name]
+    for name, archidekt_id in links.items():
+        if name not in decks:
+            raise DeckError(f'{name} is no longer in the deck file.')
+        text, decks[name] = _link(text, name, decks[name], archidekt_id)
+    _write(text, decks)
+
+
+def _link(text: str, name: str, deck, archidekt_id: int) -> tuple[str, dict]:
     if not isinstance(deck, dict) or 'archidekt' in deck or not deck:
         rules = deck if isinstance(deck, dict) else {'search': deck}
-        save_deck(name, {**rules, 'archidekt': archidekt_id}, name, version(deck))
-        return
+        deck = {**rules, 'archidekt': archidekt_id}
+        check(deck)
+        start, end = _span(text, name)
+        return text[:start] + dump({name: deck}) + text[end:], deck
 
     root = yaml.compose(text, Loader=yaml.SafeLoader)
     rules = next(value for key, value in root.value if key.value == name)
     start = rules.value[0][0].start_mark
     line = f'archidekt: {archidekt_id}\n{" " * start.column}'
-    decks[name] = {'archidekt': archidekt_id, **deck}
-    _write(text[:start.index] + line + text[start.index:], decks)
+    return text[:start.index] + line + text[start.index:], {'archidekt': archidekt_id, **deck}
 
 
 def delete_deck(name: str, opened_version: str) -> None:

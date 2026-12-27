@@ -21,6 +21,11 @@
   </form>
 
   {% if found %}
+    {% set can_link = unlinked and found|rejectattr('linked')|list %}
+    <form id="link-decks" method="POST" action="{{ url_for('link_decks') }}">
+    {% if can_link %}
+      <p class="hint">Choose which of your decks each one goes with. Likely matches are already chosen.</p>
+    {% endif %}
     <ul class="deck-list">
       {% for deck in found %}
         <li class="found-deck">
@@ -33,16 +38,12 @@
           {% else %}
             <div class="editor-actions">
               {% if unlinked %}
-                <form class="link-deck" method="POST" action="{{ url_for('link_deck') }}">
-                  <input type="hidden" name="id" value="{{ deck.id }}">
-                  <select name="name" aria-label="Link {{ deck.name }} to" autocomplete="off" required>
-                    <option value="">Link to a deck</option>
-                    {% for name in unlinked %}
-                      <option {% if name == deck.guess %}selected{% endif %}>{{ name }}</option>
-                    {% endfor %}
-                  </select>
-                  <button type="submit" aria-label="Link {{ deck.name }}">Link</button>
-                </form>
+                <select name="link-{{ deck.id }}" aria-label="Link {{ deck.name }} to" autocomplete="off">
+                  <option value="">Don't link</option>
+                  {% for name in unlinked %}
+                    <option {% if name == deck.guess %}selected{% endif %}>{{ name }}</option>
+                  {% endfor %}
+                </select>
               {% endif %}
               <a class="button secondary" href="{{ url_for('edit_deck', archidekt=deck.id) }}">Add as new deck</a>
             </div>
@@ -50,6 +51,16 @@
         </li>
       {% endfor %}
     </ul>
+    {% if can_link %}
+      <div class="link-actions">
+        <button type="submit" id="link-button">Link decks</button>
+        <button type="button" id="link-none" class="secondary">Clear choices</button>
+      </div>
+    {% endif %}
+    </form>
+    {% if can_link %}
+      <script src="{{ url_for('static', filename='js/archidekt.js') }}" defer></script>
+    {% endif %}
   {% elif username and not error %}
     <p>{{ username }} has no public decks. Private decks can't be found.</p>
   {% else %}

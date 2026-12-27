@@ -202,9 +202,18 @@ def archidekt_cards():
 
 
 @app.route('/archidekt/link', methods=['POST'])
-def link_deck():
+def link_decks():
+    """Link every deck chosen in the list. Fields are named link-<Archidekt ID>."""
+    chosen = [
+        (name, int(field.removeprefix('link-')))
+        for field, name in request.form.items()
+        if name and re.fullmatch(r'link-\d+', field)
+    ]
+    links = dict(chosen)
     try:
-        deck_store.link_deck(request.form.get('name', ''), request.form.get('id', type=int))
+        if len(links) < len(chosen):
+            raise deck_store.DeckError('Each deck can only be linked to one Archidekt deck.')
+        deck_store.link_decks(links)
     except deck_store.DeckError as e:
         return render_archidekt(config.load().get('archidekt_user', ''), error=str(e)), 400
     return redirect(url_for('archidekt_decks'))
@@ -222,8 +231,9 @@ def render_archidekt(username, error=None):
     ids = {name: archidekt_id(deck) for name, deck in checker.load_decks().items()}
     linked = {id: name for name, id in ids.items() if id}
     unlinked = [name for name, id in ids.items() if not id]
+    guesses = archidekt.guess_matches([deck['name'] for deck in found if deck['id'] not in linked], unlinked)
     found = [
-        deck | {'linked': linked.get(deck['id']), 'guess': archidekt.guess_match(deck['name'], unlinked)}
+        deck | {'linked': linked.get(deck['id']), 'guess': guesses.get(deck['name'])}
         for deck in found
     ]
     return render_template('archidekt.html', username=username, found=found, unlinked=unlinked, error=error)

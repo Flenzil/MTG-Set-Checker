@@ -76,20 +76,29 @@ def card_key(name: str) -> str:
     return name.split(' // ')[0].casefold()
 
 
-def guess_match(name: str, candidates: list[str]) -> str | None:
-    """The candidate that looks like the same deck, going by name.
+def guess_matches(names: list[str], candidates: list[str]) -> dict[str, str]:
+    """Pair up names with the candidates that look like the same deck.
 
-    'Gornog' and 'Gornog warriors' both match 'Gornog, the Red Reaper'.
+    'Gornog' and 'Gornog warriors' both match 'Gornog, the Red Reaper', but each
+    candidate is only used once, with exact matches taking priority.
     """
-    words = _words(name)
-    for candidate in candidates:
-        if _words(candidate) == words:
-            return candidate
-    for candidate in candidates:
-        short_name = _words(candidate.split(',')[0])
-        if short_name and set(short_name) <= set(words):
-            return candidate
-    return None
+    guesses = {}
+    for matches in (_same_name, _has_short_name):
+        for name in names:
+            unused = [c for c in candidates if c not in guesses.values()]
+            match = next((c for c in unused if matches(name, c)), None)
+            if match and name not in guesses:
+                guesses[name] = match
+    return guesses
+
+
+def _same_name(name: str, candidate: str) -> bool:
+    return _words(name) == _words(candidate)
+
+
+def _has_short_name(name: str, candidate: str) -> bool:
+    short_name = _words(candidate.split(',')[0])
+    return bool(short_name) and set(short_name) <= set(_words(name))
 
 
 def _words(name: str) -> list[str]:

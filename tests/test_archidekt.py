@@ -56,11 +56,13 @@ class ArchidektTest(unittest.TestCase):
                 archidekt._cache.clear()
                 archidekt.find_decks('me', {})
 
-    def test_guess_match(self):
+    def test_guess_matches(self):
         names = ['Six', 'Gornog, the Red Reaper']
-        self.assertEqual(archidekt.guess_match('gornog the red reaper', names), names[1])
-        self.assertEqual(archidekt.guess_match('Gornog Warriors!', names), names[1])
-        self.assertIsNone(archidekt.guess_match('Sixth sense', names))
+        self.assertEqual(
+            archidekt.guess_matches(['Gornog Warriors!', 'Sixth sense', 'gornog the red reaper'], names),
+            {'gornog the red reaper': names[1]},
+        )
+        self.assertEqual(archidekt.guess_matches(['Gornog Warriors!'], names), {'Gornog Warriors!': names[1]})
 
     def test_username_is_remembered_once_it_works(self):
         with self.replies(Response({'count': -1, 'results': []})):
@@ -73,12 +75,22 @@ class ArchidektTest(unittest.TestCase):
         self.assertIn('Linked to <a href="/decks/edit?name=Elves">', page)
         self.assertIn('<option selected>Gornog, the Red Reaper</option>', page)
 
-    def test_link(self):
-        with self.replies(Response({'count': 0, 'results': []})):
-            self.client.post('/archidekt/link', data={'id': '2', 'name': 'Gornog, the Red Reaper'})
+    def test_link_several(self):
+        with open(self.path, 'a') as f:
+            f.write('\n# plain\nWalls: t:wall\n')
+        self.client.post('/archidekt/link', data={'link-2': 'Gornog, the Red Reaper', 'link-3': 'Walls', 'link-4': ''})
         with open(self.path) as f:
-            self.assertTrue(f.read().endswith('Reaper:\n  archidekt: 2\n  type: warrior  # angry\n'))
-        self.assertEqual(self.client.post('/archidekt/link', data={'id': '2', 'name': 'Gone'}).status_code, 400)
+            self.assertTrue(f.read().endswith(
+                'Reaper:\n  archidekt: 2\n  type: warrior  # angry\n\n# plain\nWalls:\n  search: t:wall\n  archidekt: 3\n'))
+
+    def test_link_is_all_or_nothing(self):
+        with open(self.path) as f:
+            before = f.read()
+        for second in ['Gone', 'Gornog, the Red Reaper']:
+            response = self.client.post('/archidekt/link', data={'link-2': 'Gornog, the Red Reaper', 'link-3': second})
+            self.assertEqual(response.status_code, 400)
+        with open(self.path) as f:
+            self.assertEqual(f.read(), before)
 
     def test_results_link_to_archidekt(self):
         sets = [{'name': 'X', 'code': 'x', 'icon': '', 'type': 'core', 'released': ''}]
