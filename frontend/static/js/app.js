@@ -74,7 +74,32 @@ function showDeck(section, countText) {
   $('deck-nav').append(link);
 }
 
+/* Label cards that are already in the linked Archidekt deck */
+async function markOwnedCards(section) {
+  try {
+    const response = await fetch(section.dataset.archidekt);
+    const places = await response.json();
+    if (!response.ok) throw new Error(places.error);
+
+    for (const card of section.querySelectorAll('.card')) {
+      if (!Object.hasOwn(places, card.dataset.key)) continue;
+      const label = document.createElement('p');
+      label.className = 'owned';
+      label.textContent = `In ${places[card.dataset.key] ?? 'deck'}`;
+      card.classList.add('is-owned');
+      card.querySelector('.card-actions').append(label);
+    }
+  } catch (error) {
+    const message = section.querySelector('.archidekt-error');
+    message.textContent = `Cards already in this deck aren't marked. ${error.message}`;
+    message.hidden = false;
+  }
+}
+
 async function loadDecks() {
+  // Runs alongside the searches, one deck at a time
+  let marking = Promise.resolve();
+
   const sections = [...results.querySelectorAll('.deck')];
   const empty = [];
   let total = 0;
@@ -93,6 +118,7 @@ async function loadDecks() {
       if (count) {
         total += count;
         matched++;
+        if (section.dataset.archidekt) marking = marking.then(() => markOwnedCards(section));
       } else if (!warnings.length) {
         empty.push(section.dataset.name);
       }

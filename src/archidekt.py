@@ -43,20 +43,37 @@ def find_decks(username: str, headers: dict) -> list[dict]:
 
 
 def get_deck(deck_id: int, headers: dict) -> dict:
-    """A deck's name, and the letters of its commanders' colours."""
+    """A deck's name, the letters of its commanders' colours, and its cards.
+
+    Each card maps to the category it's in if that is kept out of the deck, such
+    as the maybeboard, or None if the card is in the deck itself.
+    """
     data = _get(f'{API}/{deck_id}/', headers)
     try:
+        outside = {c['name'] for c in data['categories'] if not c['includedInDeck']}
+        cards = [card for card in data['cards'] if not card.get('deletedAt')]
         commanders = [
-            card['card']['oracleCard'] for card in data['cards']
-            if 'Commander' in (card['categories'] or []) and not card.get('deletedAt')
+            card['card']['oracleCard'] for card in cards if 'Commander' in (card['categories'] or [])
         ]
         identity = {COLOURS[colour] for card in commanders for colour in card['colorIdentity']}
+        places = {}
+        for card in cards:
+            place = next((c for c in card['categories'] or [] if c in outside), None)
+            name = card_key(card['card']['oracleCard']['name'])
+            # A card in both places counts as in the deck
+            places[name] = place and places.get(name, place)
         return {
             'name': data['name'],
+            'cards': places,
             'colours': sorted(identity) or (['c'] if commanders else []),
         }
     except (KeyError, TypeError) as e:
         raise ArchidektError("Archidekt's reply wasn't in the expected format.") from e
+
+
+def card_key(name: str) -> str:
+    """Identifies a card by its front face, as sites differ on whether to add the back."""
+    return name.split(' // ')[0].casefold()
 
 
 def guess_match(name: str, candidates: list[str]) -> str | None:

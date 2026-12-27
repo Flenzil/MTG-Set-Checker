@@ -189,6 +189,18 @@ def set_archidekt_user():
     return redirect(url_for('archidekt_decks'))
 
 
+@app.route('/archidekt/cards')
+def archidekt_cards():
+    """Where each card in one of our decks is on Archidekt, for marking results."""
+    deck_id = archidekt_id(checker.load_decks().get(request.args.get('name')))
+    if not deck_id:
+        return jsonify(error='This deck is not linked to Archidekt.'), 400
+    try:
+        return jsonify(archidekt.get_deck(deck_id, HEADERS)['cards'])
+    except archidekt.ArchidektError as e:
+        return jsonify(error=str(e)), 502
+
+
 @app.route('/archidekt/link', methods=['POST'])
 def link_deck():
     try:
@@ -215,6 +227,9 @@ def render_archidekt(username, error=None):
         for deck in found
     ]
     return render_template('archidekt.html', username=username, found=found, unlinked=unlinked, error=error)
+
+
+app.add_template_filter(archidekt.card_key)
 
 
 def archidekt_id(deck):

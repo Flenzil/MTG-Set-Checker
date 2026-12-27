@@ -19,6 +19,10 @@ class Response:
         return self.data
 
 
+def card(name, colours, *categories, **details):
+    return {'categories': list(categories), 'card': {'oracleCard': {'name': name, 'colorIdentity': colours}}, **details}
+
+
 class ArchidektTest(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -83,13 +87,32 @@ class ArchidektTest(unittest.TestCase):
         self.assertEqual(page.count('https://archidekt.com/decks/'), 1)
         self.assertIn('https://archidekt.com/decks/1"', page)
 
-    def test_new_deck_from_archidekt(self):
-        def card(colours, *categories):
-            return {'categories': list(categories), 'card': {'oracleCard': {'name': 'X', 'colorIdentity': colours}}}
-
-        deck = {'name': 'Partners', 'cards': [card(['Red'], 'Commander'), card(['Blue'], 'Commander'), card(['Green'], 'Ramp')]}
+    def test_cards_in_deck(self):
+        deck = {
+            'name': 'Elves',
+            'categories': [{'name': 'Ramp', 'includedInDeck': True}, {'name': 'Maybeboard', 'includedInDeck': False}],
+            'cards': [
+                card('Front // Back', [], 'Ramp'),
+                card('Maybe', [], 'Maybeboard'),
+                card('Both', [], 'Maybeboard'), card('Both', [], 'Ramp'),
+                card('Uncategorised', []),
+                card('Removed', [], 'Ramp', deletedAt='2026-01-01'),
+            ],
+        }
         with self.replies(Response(deck)):
-            self.assertEqual(archidekt.get_deck(5, {}), {'name': 'Partners', 'colours': ['r', 'u']})
+            response = self.client.get('/archidekt/cards?name=Elves')
+        self.assertEqual(response.json, {'front': None, 'maybe': 'Maybeboard', 'both': None, 'uncategorised': None})
+
+        with self.replies(Response({}, 500)):
+            archidekt._cache.clear()
+            self.assertEqual(self.client.get('/archidekt/cards?name=Elves').status_code, 502)
+        self.assertEqual(self.client.get('/archidekt/cards?name=Gornog, the Red Reaper').status_code, 400)
+
+    def test_new_deck_from_archidekt(self):
+        deck = {'name': 'Partners', 'categories': [], 'cards': [
+            card('A', ['Red'], 'Commander'), card('B', ['Blue'], 'Commander'), card('C', ['Green'], 'Ramp')]}
+        with self.replies(Response(deck)):
+            self.assertEqual(archidekt.get_deck(5, {})['colours'], ['r', 'u'])
             page = self.client.get('/decks/edit?archidekt=5').text  # cached
         self.assertIn('value="Partners"', page)
         self.assertEqual(page.count('checked'), 3)  # two colours and the form view
