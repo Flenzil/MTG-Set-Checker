@@ -23,6 +23,13 @@ def reject_other_sites():
         abort(403)
 
 
+@app.errorhandler(checker.ScryfallError)
+def scryfall_error(e):
+    if isinstance(e, checker.RateLimited):
+        return jsonify(error=str(e), retry_after=e.retry_after), 429
+    return jsonify(error=str(e)), 502
+
+
 @app.route('/')
 def index():
     error = None
@@ -54,16 +61,10 @@ def deck():
     if name not in decks or not codes:
         return jsonify(error='Unknown deck or no sets selected.'), 400
 
-    try:
-        result = checker.get_deck_cards(decks[name], codes, HEADERS)
-    except checker.RateLimited as e:
-        return jsonify(error=str(e), retry_after=e.retry_after), 429
-    except checker.ScryfallError as e:
-        return jsonify(error=str(e)), 502
-
+    result = checker.get_deck_cards(decks[name], codes, HEADERS)
     return jsonify(
         count=len(result['cards']),
-        html=render_template('cards.html', cards=result['cards']),
+        html=render_template('cards.html', cards=result['cards'], selectable=True),
         warnings=result['warnings'],
     )
 
@@ -127,6 +128,23 @@ def convert_deck():
     except deck_store.DeckError as e:
         return jsonify(error=str(e)), 400
     return jsonify(deck_form.values_from_deck(deck))
+
+
+@app.route('/decks/preview', methods=['POST'])
+def preview_deck():
+    try:
+        deck = deck_form.deck_from_values(deck_form.values_from_request(request.form))
+        deck_store.check(deck)
+    except deck_store.DeckError as e:
+        return jsonify(error=str(e)), 400
+
+    result = checker.preview_deck(deck, HEADERS)
+    return jsonify(
+        total=result['total'],
+        shown=len(result['cards']),
+        html=render_template('cards.html', cards=result['cards']),
+        warnings=result['warnings'],
+    )
 
 
 def render_editor(values, name='', original=None, version=None, error=None):

@@ -47,6 +47,20 @@ class EditorTest(unittest.TestCase):
         self.assertEqual(response.json['yaml'], 'commander: green\ntype: elf')
         self.assertEqual(self.client.post('/decks/convert', data={'mode': 'yaml', 'yaml': '- a'}).status_code, 400)
 
+    def test_preview(self):
+        found = {'total': 1, 'warnings': ['Bad term'], 'cards': [{'name': 'A', 'set': 'x', 'link': '', 'img': ['']}]}
+        with patch.object(checker, 'preview_deck', return_value=found) as preview:
+            response = self.client.post('/decks/preview', data={'mode': 'search', 'search': 't:elf'})
+            self.assertEqual(preview.call_args.args[0], 't:elf')
+        self.assertEqual((response.json['total'], response.json['warnings']), (1, ['Bad term']))
+        self.assertNotIn('Select', response.json['html'])
+
+    def test_preview_errors(self):
+        self.assertEqual(self.client.post('/decks/preview', data={'mode': 'form'}).status_code, 400)
+        with patch.object(checker, 'preview_deck', side_effect=checker.RateLimited(5)):
+            response = self.client.post('/decks/preview', data={'mode': 'search', 'search': 't:elf'})
+        self.assertEqual((response.status_code, response.json['retry_after']), (429, 6))
+
     def test_other_sites_cannot_submit(self):
         response = self.client.post('/decks/delete', headers={'Origin': 'https://example.com'})
         self.assertEqual(response.status_code, 403)

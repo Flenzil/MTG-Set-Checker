@@ -13,6 +13,10 @@ DECKS_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file
 REQUEST_INTERVAL = 0.6
 CACHE_SECONDS = 60 * 60
 
+# Only new, playable cards are of interest
+FILTERS = 'not:reprint not:token (legal:commander or date>today)'
+PREVIEW_CARDS = 20
+
 _rate_lock = threading.Lock()
 _next_request = 0.0
 _blocked_until = 0.0
@@ -161,7 +165,7 @@ def get_deck_cards(deck: dict | str, setlist: list[str], headers: dict) -> dict:
     Returns the cards, plus any warnings from Scryfall about the query.
     """
     sets = 'set:' + ' or set:'.join(setlist)
-    query = f'({get_query(deck)}) ({sets}) not:reprint not:token (legal:commander or date>today)'
+    query = f'({get_query(deck)}) ({sets}) {FILTERS}'
 
     cached = _cache_get(query)
     if cached is not None:
@@ -181,6 +185,24 @@ def get_deck_cards(deck: dict | str, setlist: list[str], headers: dict) -> dict:
 
     result = {'cards': cards, 'warnings': warnings}
     _cache_set(query, result)
+    return result
+
+
+def preview_deck(deck: dict | str, headers: dict) -> dict:
+    """Count the cards from all sets that match a deck's query, and get the newest few."""
+    query = f'({get_query(deck)}) {FILTERS}'
+
+    cached = _cache_get(('preview', query))
+    if cached is not None:
+        return cached
+
+    data = _request(f"{API}/cards/search", headers, {"order": "released", "dir": "desc", "q": query})
+    result = {
+        'cards': [_parse_card(card) for card in data['data'][:PREVIEW_CARDS]],
+        'total': data.get('total_cards', 0),
+        'warnings': data.get('warnings') or [],
+    }
+    _cache_set(('preview', query), result)
     return result
 
 
@@ -246,12 +268,12 @@ def _request(url: str, headers: dict, params: dict | None = None) -> dict:
     return data
 
 
-def _cache_get(key: str):
+def _cache_get(key):
     expires, value = _cache.get(key, (0, None))
     return value if time.monotonic() < expires else None
 
 
-def _cache_set(key: str, value) -> None:
+def _cache_set(key, value) -> None:
     _cache[key] = (time.monotonic() + CACHE_SECONDS, value)
 
 

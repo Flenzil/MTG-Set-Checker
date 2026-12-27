@@ -74,16 +74,6 @@ function showDeck(section, countText) {
   $('deck-nav').append(link);
 }
 
-function showWarnings(section, warnings) {
-  const list = section.querySelector('.warnings');
-  list.replaceChildren(...warnings.map((warning) => {
-    const item = document.createElement('li');
-    item.textContent = warning;
-    return item;
-  }));
-  list.hidden = warnings.length === 0;
-}
-
 async function loadDecks() {
   const sections = [...results.querySelectorAll('.deck')];
   const empty = [];

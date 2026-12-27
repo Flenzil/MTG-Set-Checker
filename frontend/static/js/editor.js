@@ -69,6 +69,37 @@ window.addEventListener('beforeunload', (event) => {
   if (unsaved) event.preventDefault();
 });
 
+/* Preview */
+const preview = document.getElementById('preview-results');
+const previewStatus = document.getElementById('preview-status');
+let latestPreview = 0;
+
+document.getElementById('preview').addEventListener('click', async () => {
+  const current = ++latestPreview;
+  showMessage('');
+  showWarnings(preview, []);
+  preview.querySelector('.cards').replaceChildren();
+  previewStatus.textContent = 'Searching';
+  preview.hidden = false;
+
+  let data;
+  try {
+    const response = await fetch(editor.dataset.preview, { method: 'POST', body: new FormData(editor) });
+    data = await response.json();
+    if (response.status === 429) data.error += ` Try again in ${data.retry_after} seconds.`;
+    if (!response.ok) throw new Error(data.error);
+  } catch (error) {
+    if (current === latestPreview) previewStatus.textContent = error.message;
+    return;
+  }
+  if (current !== latestPreview) return;
+
+  const matches = `${data.total.toLocaleString()} ${data.total === 1 ? 'card matches' : 'cards match'} across all sets`;
+  previewStatus.textContent = data.total > data.shown ? `${matches}. Showing the newest ${data.shown}.` : `${matches}.`;
+  showWarnings(preview, data.warnings);
+  preview.querySelector('.cards').innerHTML = data.html;
+});
+
 document.getElementById('delete')?.addEventListener('submit', (event) => {
   if (confirm('Delete this deck from the deck file?')) unsaved = false;
   else event.preventDefault();

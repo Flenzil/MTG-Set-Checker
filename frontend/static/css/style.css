@@ -589,6 +589,15 @@ progress::-moz-progress-bar {
   gap: 10px;
 }
 
+.preview {
+  margin-top: 28px;
+}
+
+.preview > p {
+  margin-bottom: 14px;
+  font-weight: bold;
+}
+
 .delete {
   margin-top: 40px;
   padding-top: 20px;
