@@ -39,6 +39,10 @@ class DeckTest(unittest.TestCase):
     def test_plain_search_is_unchanged(self):
         self.assertEqual(get_query('id:r (t:warrior or o:coward)'), 'id:r (t:warrior or o:coward)')
 
+    def test_archidekt_link_is_not_searched(self):
+        self.assertEqual(get_query({'archidekt': 12, 'type': 'elf'}), '(type:elf)')
+        self.assertEqual(get_query({'archidekt': 12, 'search': 't:elf'}), 't:elf')
+
     def test_commander_only(self):
         self.assertEqual(get_query({'commander': 'red'}), 'commander:red')
 

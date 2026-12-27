@@ -40,6 +40,11 @@ def check(deck) -> None:
     if not deck:
         raise DeckError('Add at least one thing to look for.')
     _check_values(deck)
+    if isinstance(deck, dict):
+        if not isinstance(deck.get('archidekt', 0), int):
+            raise DeckError('The Archidekt ID needs to be a number.')
+        if 'search' in deck and (not isinstance(deck['search'], str) or set(deck) - {'archidekt', 'search'}):
+            raise DeckError("A deck with a search can't have other rules as well.")
     try:
         query = checker.get_query(deck)
     except (TypeError, AttributeError) as e:

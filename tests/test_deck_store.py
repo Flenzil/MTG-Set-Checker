@@ -88,6 +88,9 @@ class DeckStoreTest(unittest.TestCase):
             ('New', {'type': None}, None, None),
             ('New', {'exclude': ['elf']}, None, None),
             ('New', ['elf'], None, None),
+            ('New', {'archidekt': 12}, None, None),
+            ('New', {'archidekt': 'x', 'type': 'elf'}, None, None),
+            ('New', {'search': 't:elf', 'type': 'elf'}, None, None),
             ('Elves', {'type': 'elf'}, 'Elves', 'stale'),
             ('Elves', {'type': 'elf'}, 'Gone', old),
         ]

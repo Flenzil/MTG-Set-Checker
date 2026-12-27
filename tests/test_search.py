@@ -54,6 +54,9 @@ class SearchTest(unittest.TestCase):
             self.assertFalse(checker.tag_exists('mlil', {}))
             self.assertFalse(checker.tag_exists('mlil', {}))  # cached
 
+    def test_deck_without_rules_does_not_search(self):
+        self.assertEqual(checker.get_deck_cards({'archidekt': 12}, ['x'], {})['cards'], [])
+
     def test_bad_query_is_an_error(self):
         with self.assertRaisesRegex(checker.ScryfallError, 'Unclosed'):
             self.search(Response(400, {'object': 'error', 'details': 'Unclosed'}))

@@ -36,6 +36,11 @@
       <input type="text" name="name" value="{{ name }}" autocomplete="off" required>
     </label>
 
+    <label class="field">
+      <span>Archidekt deck (optional)</span>
+      <input type="text" name="archidekt" value="{{ values.archidekt }}" placeholder="Link or ID" autocomplete="off">
+    </label>
+
     <div class="choices" role="radiogroup" aria-label="Edit as">
       {% for mode, label in [('form', 'Form'), ('search', 'Scryfall search'), ('yaml', 'YAML')] %}
         <label><input type="radio" name="mode" value="{{ mode }}" autocomplete="off" {% if values.mode == mode %}checked{% endif %}> {{ label }}</label>

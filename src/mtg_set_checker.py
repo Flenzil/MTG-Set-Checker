@@ -84,6 +84,8 @@ def get_query(deck):
     # A plain Scryfall search is used as it is
     if isinstance(deck, str):
         return deck
+    if 'search' in deck:
+        return deck['search']
 
     terms = build_query(deck)
     query = f'({terms})' if terms else ''
@@ -127,7 +129,7 @@ def build_terms(node):
         elif key == "any":
             terms.append("(" + " or ".join(build_query(x) for x in as_nodes(value)) + ")")
 
-        elif key in ('commander', 'exclude', 'prepend', 'append'):
+        elif key in ('commander', 'exclude', 'prepend', 'append', 'archidekt'):
             continue
 
         else:
@@ -165,8 +167,13 @@ def get_deck_cards(deck: dict | str, setlist: list[str], headers: dict) -> dict:
 
     Returns the cards, plus any warnings from Scryfall about the query.
     """
+    deck_query = get_query(deck)
+    if not deck_query.strip():
+        # Without this, every card in the set would match
+        return {'cards': [], 'warnings': ['This deck has nothing to look for yet.']}
+
     sets = 'set:' + ' or set:'.join(setlist)
-    query = f'({get_query(deck)}) ({sets}) {FILTERS}'
+    query = f'({deck_query}) ({sets}) {FILTERS}'
 
     cached = _cache_get(query)
     if cached is not None:

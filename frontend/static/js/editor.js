@@ -27,6 +27,7 @@ function fillViews(values) {
   }
   field('search').value = values.search;
   field('yaml').value = values.yaml;
+  field('archidekt').value = values.archidekt;
   field('simple').value = values.simple;
 }
 

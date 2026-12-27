@@ -3,6 +3,8 @@
 A deck can be edited as a form, a plain Scryfall search or YAML. The form can't
 show everything YAML can, so 'simple' says whether it can show a given deck.
 """
+import re
+
 import yaml
 
 from src import deck_store
@@ -37,11 +39,14 @@ def blank_values() -> dict:
         'search': '',
         'yaml': '',
         'simple': True,
+        'archidekt': '',
     }
 
 
 def values_from_deck(deck) -> dict:
     values = blank_values()
+    archidekt_id, deck = _split_archidekt(deck)
+    values['archidekt'] = str(archidekt_id or '')
     values['search'] = checker.get_query(deck)
     values['yaml'] = deck_store.dump(deck)
     values['simple'] = _is_simple(deck)
@@ -65,11 +70,42 @@ def values_from_request(form) -> dict:
     values['search'] = form.get('search', '')
     values['yaml'] = form.get('yaml', '')
     values['simple'] = form.get('simple') != 'false'
+    values['archidekt'] = form.get('archidekt', '').strip()
     return values
 
 
 def deck_from_values(values: dict):
-    """The deck described by the values, or None if they are blank."""
+    """The deck described by the values, or None if it has no rules."""
+    archidekt_id, rules = _split_archidekt(_rules_from_values(values))
+    if values['archidekt']:
+        archidekt_id = _parse_archidekt(values['archidekt'])
+    if not rules or not archidekt_id:
+        return rules or None
+    if isinstance(rules, str):
+        rules = {'search': rules}
+    elif not isinstance(rules, dict):
+        return rules
+    return {'archidekt': archidekt_id, **rules}
+
+
+def _split_archidekt(deck) -> tuple:
+    """Separate a deck's Archidekt ID from its rules."""
+    if not isinstance(deck, dict):
+        return None, deck
+    rules = {key: value for key, value in deck.items() if key != 'archidekt'}
+    if set(rules) == {'search'}:
+        rules = rules['search']
+    return deck.get('archidekt'), rules
+
+
+def _parse_archidekt(text: str) -> int:
+    match = re.fullmatch(r'(\d+)', text) or re.search(r'archidekt\.com/decks/(\d+)', text)
+    if not match:
+        raise deck_store.DeckError('Use the link to the Archidekt deck, or the number in it.')
+    return int(match[1])
+
+
+def _rules_from_values(values: dict):
     if values['mode'] == 'search':
         return ' '.join(values['search'].split()) or None
 

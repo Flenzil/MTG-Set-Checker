@@ -38,6 +38,12 @@ or a plain [Scryfall search](https://scryfall.com/docs/syntax):
 ```yaml
 Gornog, the Red Reaper: commander:r (t:warrior or o:coward) -t:wall
 ```
+Add `archidekt: <deck ID>` to link a deck to Archidekt. The ID is the number in the deck's URL. To link a deck that uses a plain search, write the search under `search`:
+```yaml
+Gornog, the Red Reaper:
+  archidekt: 1234567
+  search: commander:r (t:warrior or o:coward) -t:wall
+```
 Fields can be any Scryfall keyword. Use `all` to group conditions that must all match, and `any` inside it for alternatives.
 
 Run the tests with `python -m unittest`.

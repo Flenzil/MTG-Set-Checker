@@ -122,9 +122,10 @@ def delete_deck():
 def convert_deck():
     """Show the submitted deck in the editor's other formats."""
     try:
-        deck = deck_form.deck_from_values(deck_form.values_from_request(request.form))
+        values = deck_form.values_from_request(request.form)
+        deck = deck_form.deck_from_values(values)
         if deck is None:
-            return jsonify(deck_form.blank_values())
+            return jsonify(deck_form.blank_values() | {'archidekt': values['archidekt']})
         deck_store.check(deck)
     except deck_store.DeckError as e:
         return jsonify(error=str(e)), 400

@@ -42,6 +42,25 @@ class DeckFormTest(unittest.TestCase):
         ]))
         self.assertEqual(deck_from_values(values), {'commander': 'selesnya', 'oracle': ['draw a card', 'scry']})
 
+    def test_archidekt_link(self):
+        for deck in [
+            {'archidekt': 12, 'type': 'elf'},
+            {'archidekt': 12, 'search': 't:elf'},
+            {'archidekt': 12, 'all': [{'type': 'elf'}]},
+        ]:
+            with self.subTest(deck):
+                values = values_from_deck(deck)
+                self.assertEqual(values['archidekt'], '12')
+                self.assertNotIn('archidekt', values['yaml'] + values['search'])
+                self.assertEqual(deck_from_values(values), deck)
+
+        values = values_from_deck('t:elf')
+        values['archidekt'] = 'https://archidekt.com/decks/34/my_deck'
+        self.assertEqual(deck_from_values(values), {'archidekt': 34, 'search': 't:elf'})
+        values['archidekt'] = 'my deck'
+        with self.assertRaises(DeckError):
+            deck_from_values(values)
+
     def test_blank_and_broken(self):
         self.assertIsNone(deck_from_values(values_from_request(MultiDict())))
         with self.assertRaisesRegex(DeckError, 'line 2'):
