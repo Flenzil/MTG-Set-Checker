@@ -1,0 +1,14 @@
+{% for card in cards %}
+  <li class="card">
+    <a href="{{ card.link }}" target="_blank" rel="noopener">
+      {% for img in card.img %}
+        <img src="{{ img }}" alt="{{ card.name }}{% if loop.index > 1 %} (back){% endif %}" width="488" height="680" loading="lazy" {% if not loop.first %}hidden{% endif %}>
+      {% else %}
+        <span class="card-missing">{{ card.name }}</span>
+      {% endfor %}
+    </a>
+    {% if card.img|length > 1 %}
+      <button type="button" class="flip" aria-label="Flip {{ card.name }}">Flip</button>
+    {% endif %}
+  </li>
+{% endfor %}

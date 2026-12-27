@@ -2,7 +2,7 @@
   "decks": [
     {
       "name": "Amzu, Swarm's Hunger",
-      "query": "commander:bg -otag:reanimate-from-opponent (t:insect or otag:typcal-insect or otag:leaves-graveyard-trigger or otag:recursion or otag:synergy-token-creature or otag:pp-counters-matter or otag:mill)"
+      "query": "commander:bg -(otag:reanimate-from-opponent -otag:recursion) (t:insect or otag:typcal-insect or otag:leaves-graveyard-trigger or otag:recursion or otag:synergy-token-creature or otag:pp-counters-matter or otag:mill)"
     },
     {
     "name": "Thurid, Mare of Destiny",
@@ -42,7 +42,7 @@
     },
     {
       "name": "Verrak, Warped Sengir",
-      "query": "commander:orzhov (o:/pay.*life/ or o:lifelink or o:\"whenever you gain life\" or otag:typal-vampire)"
+      "query": "commander:orzhov (o:/pay.*life/ or o:lifelink or o:\"whenever you gain life\" or otag:typal-vampire or otag:life-payment)"
     },
     {
       "name": "Tatyova, Steward of the Tides",
@@ -50,7 +50,7 @@
     },
     {
       "name": "Massacre Girl, Known Killer",
-      "query": "commander:b (name:massacre or otag:gives-mm-counters or otag:gives-wither or o:mm-counters-matter or o:\"\\-\")"
+      "query": "commander:b (name:massacre or otag:gives-mm-counters or otag:gives-wither or o:mm-counters-matter or o:/-)"
     },
     {
       "name": "Kellen, the Kid",
@@ -58,6 +58,12 @@
     },
     {
       "name": "Kenessos, Priest of Thassa",
+      "commander": "",
+      "oracle": [],
+      "otags": ["typcal-multi-sea-monster", "top-deck-manipulation"],
+      "types": ["serpent", "kraken", "octopus", "leviathan"],
+      "additional_or": ["id:ug id=>g -mana:{g} -o:{g} -id:c -t:land"],
+      "additional_and": ["(id:ug -mana:{g} -o:{g}) or ((t:serpent or t:kraken or t:octopus or t:leviathan) id:ug)"],
       "query": "(id:ug id=>g -mana:{g} -o:{g} -id:c -t:land) or ((id:ug -mana:{g} -o:{g}) or ((t:serpent or t:kraken or t:octopus or t:leviathan) id:ug)) (t:serpent or t:kraken or t:octopus or t:leviathan or otag:typcal-multi-sea-monster or otag:top-deck-manipulation)"
     },
     {
@@ -70,6 +76,11 @@
     },
     {
       "name": "Breya, Etherium Shaper",
+      "commander": "yore-tiller",
+      "oracle": [],
+      "otags": ["synergy-artifact"],
+      "additional_or": ["t:artifact otag:death-trigger-self"],
+      "additional_and": [],
       "query": "commander:yore-tiller (otag:synergy-artifact or (t:artifact otag:death-trigger-self))"
     },
     {
@@ -79,6 +90,13 @@
     {
       "name": "Thantis, the Warweaver",
       "query": "commander:jund (otag:force-attacker or otag:hate-attacker or otag:forced-attacker or otag:combat-manipulation or otag:attack-trigger or o:vigilance)"
+    },
+    {
+      "name": "Six",
+      "commander": "green",
+      "oracle": ["retrace", "explore"],
+      "otags": ["lands-in-graveyard-matter", "gives-retrace", "mill-self", "potentially-free", "cheaper-than-mv", "mulch", "crucible-of-worlds", "synergy-forest", "typal-treefolk"],
+      "query": "commander:g (o:retrace or otag:lands-in-graveyard-matter or otag:gives-retrace or otag:mill-self or otag:potentially-free or otag:cheaper-than-mv or otag:mulch or o:explore or otag:crucible-of-worlds or otag:synergy-forest or otag:typal-treefolk)"
     }
 
   ]
