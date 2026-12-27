@@ -76,10 +76,15 @@ def recursive_dict(d, query):
 
 
 def get_query(deck):
-    query = '(' + build_query(deck) + ')'
+    # A plain Scryfall search is used as it is
+    if isinstance(deck, str):
+        return deck
+
+    terms = build_query(deck)
+    query = f'({terms})' if terms else ''
 
     if 'commander' in deck:
-        query = f'commander:{deck["commander"]} {query}'
+        query = f'commander:{deck["commander"]} {query}'.strip()
 
     if 'exclude' in deck:
         query = f'{query} -{build_group(deck["exclude"])}'
@@ -145,12 +150,12 @@ def encapsulate_string(string):
     return f'\"{string}"' if ' ' in str(string) else string
 
 
-def load_decks() -> dict[str, dict]:
+def load_decks() -> dict[str, dict | str]:
     with open(DECKS_FILE) as f:
         return yaml.safe_load(f) or {}
 
 
-def get_deck_cards(deck: dict, setlist: list[str], headers: dict) -> dict:
+def get_deck_cards(deck: dict | str, setlist: list[str], headers: dict) -> dict:
     """Find the new cards in the given sets that match a single deck's query.
 
     Returns the cards, plus any warnings from Scryfall about the query.

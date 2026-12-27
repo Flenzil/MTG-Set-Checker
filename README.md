@@ -21,3 +21,21 @@ pip install -r requirements.txt
 5. Tick "Select" on cards you want to keep. Each deck builds a list of its selected cards, which you can copy and paste into Archidekt's deck editor.
 
 Searches are spaced out to respect [Scryfall's rate limits](https://scryfall.com/docs/api/rate-limits), so the first check of a set takes about half a second per deck. Results are then cached for an hour.
+
+## Deck queries
+Each deck in deck_queries.yaml is either a set of fields, where a card needs to match any one of them:
+```yaml
+Gornog, the Red Reaper:
+  commander: red          # colours the deck can play
+  type: warrior
+  oracle: [coward, menace]
+  exclude:                # never show cards matching any of these
+    type: wall
+```
+or a plain [Scryfall search](https://scryfall.com/docs/syntax):
+```yaml
+Gornog, the Red Reaper: commander:r (t:warrior or o:coward) -t:wall
+```
+Fields can be any Scryfall keyword. Use `all` to group conditions that must all match, and `any` inside it for alternatives.
+
+Run the tests with `python -m unittest`.

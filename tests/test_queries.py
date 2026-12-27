@@ -35,5 +35,13 @@ class AnyTest(unittest.TestCase):
         self.assertEqual(build_query({'any': {'type': 'elf', 'oracle': 'elf'}}), expected)
 
 
+class DeckTest(unittest.TestCase):
+    def test_plain_search_is_unchanged(self):
+        self.assertEqual(get_query('id:r (t:warrior or o:coward)'), 'id:r (t:warrior or o:coward)')
+
+    def test_commander_only(self):
+        self.assertEqual(get_query({'commander': 'red'}), 'commander:red')
+
+
 if __name__ == '__main__':
     unittest.main()
