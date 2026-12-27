@@ -1,0 +1,101 @@
+import os
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from src import deck_store
+from src import mtg_set_checker as checker
+
+DECKS = '''\
+# My decks
+Elves:
+    type:   elf   # odd spacing
+
+
+# The angry one
+Goblins, the Red:
+  commander: red
+  oracle:
+  - goblin
+
+Walls: t:wall
+'''
+
+
+class DeckStoreTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.path = os.path.join(folder.name, 'decks.yaml')
+        self.write(DECKS)
+        patcher = patch.object(checker, 'DECKS_FILE', self.path)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def write(self, text):
+        with open(self.path, 'w') as f:
+            f.write(text)
+
+    def read(self):
+        with open(self.path) as f:
+            return f.read()
+
+    def version(self, name):
+        return deck_store.version(checker.load_decks()[name])
+
+    def save(self, name, deck, original):
+        deck_store.save_deck(name, deck, original, self.version(original))
+
+    def test_edit_leaves_the_rest_of_the_file_alone(self):
+        self.save('Goblins, the Red', {'type': ['goblin', 'orc']}, 'Goblins, the Red')
+        self.assertEqual(self.read(), DECKS.replace(
+            '  commander: red\n  oracle:\n  - goblin', '  type:\n    - goblin\n    - orc'))
+
+    def test_comment_before_the_next_deck_is_kept(self):
+        self.save('Elves', 't:elf', 'Elves')
+        self.assertEqual(self.read(), DECKS.replace('Elves:\n    type:   elf   # odd spacing', 'Elves: t:elf'))
+
+    def test_rename_keeps_position(self):
+        self.save('Orcs', {'type': 'orc'}, 'Goblins, the Red')
+        self.assertEqual(list(checker.load_decks()), ['Elves', 'Orcs', 'Walls'])
+
+    def test_add(self):
+        deck_store.save_deck('Cats: Revenge', '-o:"a: b" #t')
+        self.assertTrue(self.read().startswith(DECKS))
+        self.assertEqual(checker.load_decks()['Cats: Revenge'], '-o:"a: b" #t')
+
+    def test_add_to_empty_or_missing_file(self):
+        self.write('')
+        deck_store.save_deck('Cats', {'type': 'cat'})
+        self.assertEqual(self.read(), 'Cats:\n  type: cat\n')
+        os.unlink(self.path)
+        deck_store.save_deck('Cats', {'type': 'cat'})
+        self.assertEqual(self.read(), 'Cats:\n  type: cat\n')
+
+    def test_delete(self):
+        for name in ['Goblins, the Red', 'Walls', 'Elves']:
+            deck_store.delete_deck(name, self.version(name))
+            self.assertNotIn(name, checker.load_decks() if self.read().strip() else {})
+        self.assertIn('# My decks', self.read())
+
+    def test_refuses_and_leaves_file_alone(self):
+        old = self.version('Elves')
+        cases = [
+            ('', {'type': 'elf'}, None, None),
+            ('Walls', {'type': 'elf'}, None, None),
+            ('Walls', {'type': 'elf'}, 'Elves', old),
+            ('New', {}, None, None),
+            ('New', {'type': None}, None, None),
+            ('New', {'exclude': ['elf']}, None, None),
+            ('New', ['elf'], None, None),
+            ('Elves', {'type': 'elf'}, 'Elves', 'stale'),
+            ('Elves', {'type': 'elf'}, 'Gone', old),
+        ]
+        for case in cases:
+            with self.subTest(case), self.assertRaises(deck_store.DeckError):
+                deck_store.save_deck(*case)
+        self.assertEqual(self.read(), DECKS)
+
+
+if __name__ == '__main__':
+    unittest.main()

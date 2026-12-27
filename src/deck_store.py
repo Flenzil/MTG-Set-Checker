@@ -1,0 +1,147 @@
+"""Add, change and remove decks in the deck file.
+
+Only the lines belonging to the deck are touched, so comments and formatting
+elsewhere in the file survive.
+"""
+import hashlib
+import json
+import os
+import shutil
+import tempfile
+
+import yaml
+
+from src import mtg_set_checker as checker
+
+
+class DeckError(Exception):
+    pass
+
+
+class _Dumper(yaml.SafeDumper):
+    # Indent lists under their key
+    def increase_indent(self, flow=False, indentless=False):
+        return super().increase_indent(flow, False)
+
+
+def dump(data) -> str:
+    text = yaml.dump(data, Dumper=_Dumper, sort_keys=False, allow_unicode=True, width=float('inf'))
+    # PyYAML marks the end of a document that is only a plain string
+    return text.removesuffix('...\n').rstrip('\n')
+
+
+def version(deck) -> str:
+    """Identifies a deck's contents, to notice changes made since it was opened."""
+    return hashlib.sha256(json.dumps(deck, default=str).encode()).hexdigest()[:16]
+
+
+def check(deck) -> None:
+    """Raise a DeckError if the deck can't be turned into a search."""
+    if not deck:
+        raise DeckError('Add at least one thing to look for.')
+    _check_values(deck)
+    try:
+        query = checker.get_query(deck)
+    except (TypeError, AttributeError) as e:
+        raise DeckError("This deck isn't laid out in a way the checker understands.") from e
+    if not query.strip():
+        raise DeckError('Add at least one thing to look for.')
+
+
+def _check_values(node, name=None) -> None:
+    if node is None:
+        raise DeckError(f'"{name}" has no value.' if name else 'There is an empty item in a list.')
+    if isinstance(node, dict):
+        for key, value in node.items():
+            _check_values(value, key)
+    elif isinstance(node, list):
+        for value in node:
+            _check_values(value)
+
+
+def save_deck(name: str, deck, original: str | None = None, opened_version: str | None = None) -> None:
+    """Add a deck, or replace the one called original."""
+    if not name:
+        raise DeckError('Give the deck a name.')
+    check(deck)
+
+    text, decks = _read()
+    if name != original and name in decks:
+        raise DeckError(f'There is already a deck called {name}.')
+
+    entry = dump({name: deck})
+    if original is None:
+        text = f'{text.rstrip()}\n\n\n\n{entry}\n' if decks else f'{text}{entry}\n'
+        decks[name] = deck
+    else:
+        _check_unchanged(decks, original, opened_version)
+        start, end = _span(text, original)
+        text = text[:start] + entry + text[end:]
+        decks = {name if n == original else n: deck if n == original else d for n, d in decks.items()}
+    _write(text, decks)
+
+
+def delete_deck(name: str, opened_version: str) -> None:
+    text, decks = _read()
+    _check_unchanged(decks, name, opened_version)
+    start, end = _span(text, name)
+    _write(text[:start] + text[end:].lstrip(), {n: d for n, d in decks.items() if n != name})
+
+
+def _check_unchanged(decks: dict, name: str, opened_version: str | None) -> None:
+    if name not in decks:
+        raise DeckError(f'{name} is no longer in the deck file.')
+    if version(decks[name]) != opened_version:
+        raise DeckError(f'{name} was changed in the deck file after you opened it. Reload the page to get the latest.')
+
+
+def _span(text: str, name: str) -> tuple[int, int]:
+    """Where a deck starts and ends, without the blank lines and comments after it."""
+    root = yaml.compose(text, Loader=yaml.SafeLoader)
+    if root.flow_style:
+        raise DeckError("The deck file is written on one line, so it can't be edited here.")
+
+    starts = [key.start_mark.index for key, _ in root.value]
+    names = [key.value for key, _ in root.value]
+    i = names.index(str(name))
+    start = starts[i]
+    end = starts[i + 1] if i + 1 < len(starts) else len(text)
+
+    lines = text[start:end].split('\n')
+    while not lines[-1].strip() or lines[-1].startswith('#'):
+        lines.pop()
+    return start, start + len('\n'.join(lines))
+
+
+def _read() -> tuple[str, dict]:
+    try:
+        with open(checker.DECKS_FILE, encoding='utf-8') as f:
+            text = f.read()
+    except FileNotFoundError:
+        return '', {}
+    try:
+        return text, yaml.safe_load(text) or {}
+    except yaml.YAMLError as e:
+        raise DeckError(f"The deck file has a mistake in it, so it can't be edited here. {e}") from e
+
+
+def _write(text: str, expected: dict) -> None:
+    """Replace the deck file, but only if the new text holds exactly these decks."""
+    try:
+        matches = (yaml.safe_load(text) or {}) == expected
+    except yaml.YAMLError:
+        matches = False
+    if not matches:
+        raise DeckError("This change couldn't be saved safely, so the deck file was left alone.")
+
+    path = os.path.realpath(checker.DECKS_FILE)
+    handle, temporary = tempfile.mkstemp(dir=os.path.dirname(path), prefix='.deck_queries')
+    try:
+        with os.fdopen(handle, 'w', encoding='utf-8') as f:
+            f.write(text)
+        if os.path.exists(path):
+            shutil.copymode(path, temporary)
+        os.replace(temporary, path)
+    except BaseException:
+        os.unlink(temporary)
+        raise
