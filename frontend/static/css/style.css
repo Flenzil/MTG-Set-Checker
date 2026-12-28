@@ -380,11 +380,17 @@ progress::-moz-progress-bar {
   height: 18px;
 }
 
+/* In the margin, outside the list's border */
+.deck-list:has(.colour-strip) {
+  margin-left: 30px;
+}
+
 .deck-row .colour-strip {
+  position: absolute;
+  inset: 3px auto 3px -33px;
   flex-direction: column;
-  align-self: stretch;
-  width: 21px;
-  border-right: 3px solid var(--ink);
+  width: 22px;
+  border: 3px solid var(--ink);
 }
 
 .deck summary:hover h2 {
@@ -617,6 +623,7 @@ progress::-moz-progress-bar {
 }
 
 .deck-row {
+  position: relative;
   display: flex;
   align-items: center;
 }
