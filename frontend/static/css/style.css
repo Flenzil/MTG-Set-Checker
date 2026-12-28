@@ -756,6 +756,19 @@ progress::-moz-progress-bar {
   font-size: 0.9rem;
 }
 
+/* Floats over the cards, above any list of selected cards. See results.js */
+#to-top {
+  position: fixed;
+  right: var(--gap);
+  bottom: calc(var(--gap) + var(--raise, 0px));
+  z-index: 1;
+}
+
+/* Room for it below the last cards */
+main:has(#to-top) {
+  padding-bottom: 80px;
+}
+
 .cards:empty {
   display: none;
 }
@@ -1543,7 +1556,7 @@ summary + .section-body {
   background: var(--page);
 }
 
-html:has(.save-bar) {
+html:has(.save-bar, #to-top) {
   scroll-padding-bottom: 100px;
 }
 
