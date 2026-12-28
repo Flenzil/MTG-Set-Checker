@@ -458,7 +458,7 @@ dialog p {
   white-space: nowrap;
 }
 
-#completions li:hover {
+#completions li:not([aria-selected="true"]):hover {
   background: var(--hover);
 }
 
