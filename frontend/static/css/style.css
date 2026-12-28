@@ -394,12 +394,11 @@ progress::-moz-progress-bar {
 
 .deck .colour-strip {
   align-self: center;
-  border: 3px solid var(--ink);
 }
 
 .deck .colour-strip span {
   width: 12px;
-  height: 18px;
+  height: 22px;
 }
 
 /* In the margin, outside the list's border */
@@ -409,9 +408,14 @@ progress::-moz-progress-bar {
 
 .deck-row .colour-strip {
   position: absolute;
-  inset: -3px auto 0 -21px; /* reaches over the borders, so the strips join up */
+  inset: 0 auto 0 -21px;
   flex-direction: column;
   width: 18px;
+}
+
+/* Line up with the outside of the list's border */
+.deck-row:first-child .colour-strip {
+  top: -3px;
 }
 
 .deck-row:last-child .colour-strip {
