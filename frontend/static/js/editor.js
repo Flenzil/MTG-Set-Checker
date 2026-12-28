@@ -166,7 +166,7 @@ function submitEditor(view = '') {
 }
 
 editor.addEventListener('input', (event) => {
-  if (event.target.name === 'mode') return;
+  if (event.target.name === 'mode' || event.target.closest('#ai')) return;
   unsaved = true;
   if (event.target.closest('.pane')) rulesEdited = true;
 });

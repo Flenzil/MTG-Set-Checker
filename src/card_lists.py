@@ -22,6 +22,10 @@ def search_types(text: str, headers: dict) -> list[dict]:
     return [{'name': name, 'kind': ', '.join(kinds[name])} for name in best_matches(text, kinds)]
 
 
+def is_type(text: str, headers: dict) -> bool:
+    return text.lower() in _types.load(headers)
+
+
 def search_names(text: str, headers: dict) -> list[dict]:
     """Card names to suggest for one that's partly typed."""
     return [{'name': name} for name in best_matches(text, _names.load(headers))]

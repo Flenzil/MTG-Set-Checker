@@ -239,6 +239,19 @@ def preview_deck(deck: dict | str, headers: dict) -> dict:
     return result | {'cards': result['cards'][:PREVIEW_CARDS]}
 
 
+def get_card(name: str, headers: dict) -> dict | None:
+    """The name, type and rules text of the card with exactly this name, if there is one."""
+    card = _request(f"{API}/cards/named", headers, {"exact": name})
+    if 'name' not in card:
+        return None
+    faces = card.get('card_faces') or [card]
+    return {
+        'name': card['name'],
+        'type': card.get('type_line', ''),
+        'text': ' // '.join(face.get('oracle_text', '') for face in faces),
+    }
+
+
 def find_terms(deck: dict | str, field: str) -> list[str]:
     """What a deck's query looks for in one of the TERM_NAMES."""
     names = '|'.join(TERM_NAMES[field])

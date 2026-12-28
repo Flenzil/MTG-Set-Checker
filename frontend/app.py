@@ -3,7 +3,7 @@ import os
 import re
 from urllib.parse import urlsplit
 
-from src import archidekt, card_lists, config, deck_form, deck_store, keywords, spelling, suggestions, tags
+from src import archidekt, assistant, card_lists, config, deck_form, deck_store, keywords, spelling, suggestions, tags
 from src import mtg_set_checker as checker
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -232,6 +232,29 @@ def add_rule():
         return jsonify(error=str(e)), 400
 
 
+@app.route('/decks/ask', methods=['POST'])
+def ask_assistant():
+    """Rules that Claude suggests for the submitted deck."""
+    if not assistant.is_enabled():
+        return jsonify(error='AI suggestions are turned off.'), 403
+    try:
+        values = deck_form.values_from_request(request.form)
+        deck_id = deck_form.parse_archidekt(values['archidekt']) if values['archidekt'] else None
+        rules = deck_form.deck_from_values(values | {'archidekt': ''})
+        name = ' '.join(request.form.get('name', '').split())
+        return jsonify(assistant.suggest(name, deck_id, rules, request.form.get('description', '').strip(), HEADERS))
+    except deck_store.DeckError as e:
+        return jsonify(error=str(e)), 400
+    except (assistant.AssistantError, archidekt.ArchidektError) as e:
+        return jsonify(error=str(e)), 502
+
+
+@app.route('/settings/ai', methods=['POST'])
+def toggle_assistant():
+    config.save(ai_suggestions=request.form.get('on') == 'true')
+    return '', 204
+
+
 @app.route('/decks/preview', methods=['POST'])
 def preview_deck():
     try:
@@ -416,6 +439,8 @@ def render_editor(values, name='', original=None, version=None, error=None):
         saved_problem=problem['text'] if problem else '',
         colours=deck_form.COLOURS,
         fields=deck_form.FIELDS,
+        ai_available=assistant.is_available(),
+        ai_enabled=assistant.is_enabled(),
     )
 
 

@@ -6,6 +6,7 @@
 <script src="{{ url_for('static', filename='js/tooltip.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/autocomplete.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/editor.js') }}" defer></script>
+{% if ai_available %}<script src="{{ url_for('static', filename='js/ai.js') }}" defer></script>{% endif %}
 {% endblock %}
 
 {% macro field_inputs(part) %}
@@ -107,6 +108,23 @@
         </div>
       {% endfor %}
     </fieldset>
+
+    {% if ai_available %}
+      <fieldset id="ai" data-ask="{{ url_for('ask_assistant') }}" data-toggle="{{ url_for('toggle_assistant') }}">
+        <legend>AI suggestions</legend>
+        <label class="extras"><input type="checkbox" id="ai-on" autocomplete="off" {% if ai_enabled %}checked{% endif %}> Use AI suggestions</label>
+        <p class="hint">Claude works out what the deck is trying to do and suggests rules for it. Asking sends it the decklist and uses some of your Claude plan's allowance.</p>
+        <div class="ai-panel" id="ai-panel" {% if not ai_enabled %}hidden{% endif %}>
+          <label class="field">
+            <span>What are you going for? (optional)</span>
+            <textarea name="description" rows="3" maxlength="2000" autocomplete="off" placeholder="Left empty, Claude goes by the commander and the cards"></textarea>
+          </label>
+          <button type="button" id="ask" class="secondary">Ask Claude</button>
+          <p id="ai-status" role="status"></p>
+          <ul class="ai-rules" id="ai-rules" hidden></ul>
+        </div>
+      </fieldset>
+    {% endif %}
 
     <div class="editor-actions">
       <button type="submit">Save deck</button>

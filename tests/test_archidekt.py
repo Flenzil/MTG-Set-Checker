@@ -149,6 +149,20 @@ class ArchidektTest(unittest.TestCase):
         self.assertEqual(page.status_code, 200)
         self.assertIn('It may be private', page.text)
 
+    def test_get_cards(self):
+        def full(name, *categories, **details):
+            result = card(name, [], *categories)
+            result['card']['oracleCard'] |= {
+                'superTypes': ['Legendary'], 'types': ['Creature'], 'subTypes': ['Elf'], 'text': 'Draw.', 'faces': []} | details
+            return result
+
+        deck = {'categories': [{'name': 'Maybeboard', 'includedInDeck': False}], 'cards': [
+            full('A', 'Commander'), full('B', text='', faces=[{'text': 'Front.'}, {'text': 'Back.'}]), full('C', 'Maybeboard')]}
+        with self.replies(Response(deck)):
+            self.assertEqual(archidekt.get_cards(5, {}), [
+                {'name': 'A', 'type': 'Legendary Creature Elf', 'text': 'Draw.', 'commander': True},
+                {'name': 'B', 'type': 'Legendary Creature Elf', 'text': 'Front. // Back.', 'commander': False}])
+
     def test_new_decks_are_named_after_the_commander(self):
         def deck(*cards):
             return Response({'name': 'Warriors!', 'categories': [], 'cards': list(cards)})

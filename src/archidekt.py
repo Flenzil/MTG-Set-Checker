@@ -79,6 +79,29 @@ def get_deck(deck_id: int, headers: dict) -> dict:
         raise ArchidektError("Archidekt's reply wasn't in the expected format.") from e
 
 
+def get_cards(deck_id: int, headers: dict) -> list[dict]:
+    """The name, type and rules text of each card in a deck, and whether it's a commander."""
+    data = _get(f'{API}/{deck_id}/', headers)
+    try:
+        outside = {c['name'] for c in data['categories'] if not c['includedInDeck']}
+        cards = []
+        for card in data['cards']:
+            categories = card['categories'] or []
+            if card.get('deletedAt') or outside & set(categories):
+                continue
+            details = card['card']['oracleCard']
+            text = details['text'] or ' // '.join(face.get('text') or '' for face in details.get('faces') or [])
+            cards.append({
+                'name': details['name'],
+                'type': ' '.join(details['superTypes'] + details['types'] + details['subTypes']),
+                'text': text,
+                'commander': 'Commander' in categories,
+            })
+        return cards
+    except (KeyError, TypeError) as e:
+        raise ArchidektError("Archidekt's reply wasn't in the expected format.") from e
+
+
 def get_profile(deck_id: int, headers: dict) -> dict:
     """How many of a deck's cards have each Scryfall tag and creature type."""
     data = _get(f'{API}/{deck_id}/', headers)

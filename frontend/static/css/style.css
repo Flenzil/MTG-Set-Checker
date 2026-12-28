@@ -1150,6 +1150,62 @@ progress::-moz-progress-bar {
   color: var(--paper);
 }
 
+#ai .extras {
+  margin-bottom: 8px;
+}
+
+/* Rules from Claude, each with the reason for it */
+.ai-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.ai-panel[hidden],
+.ai-panel > :empty {
+  display: none;
+}
+
+.ai-panel .field,
+.ai-rules {
+  width: 100%;
+}
+
+.ai-rules {
+  margin: 0;
+  padding: 0;
+  border-top: var(--border);
+  list-style: none;
+}
+
+.ai-rules li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 0;
+  border-bottom: 2px dashed var(--ink);
+}
+
+.ai-rules li > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ai-rules p {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.ai-rules button {
+  flex: none;
+  padding: 6px 12px;
+  font-size: 0.875rem;
+}
+
 .editor-actions {
   display: flex;
   flex-wrap: wrap;
