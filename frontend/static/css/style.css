@@ -760,6 +760,22 @@ progress::-moz-progress-bar {
   accent-color: var(--paper);
 }
 
+/* Each of the deck colours is its own colour when ticked */
+.choices label:has([value="w"]:checked) { background: var(--white); }
+.choices label:has([value="u"]:checked) { background: var(--blue); }
+.choices label:has([value="b"]:checked) { background: var(--black); }
+.choices label:has([value="r"]:checked) { background: var(--red); }
+.choices label:has([value="g"]:checked) { background: var(--green); }
+.choices label:has([value="c"]:checked) { background: var(--colourless); }
+
+.choices label:has([name="colour"]:not([value="b"]):checked) {
+  color: var(--ink);
+}
+
+.choices [name="colour"]:not([value="b"]):checked {
+  accent-color: var(--ink);
+}
+
 .choices input[type="radio"] {
   width: 18px;
   height: 18px;
