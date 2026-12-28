@@ -54,6 +54,22 @@ class SearchTest(unittest.TestCase):
             self.assertFalse(checker.tag_exists('mlil', {}))
             self.assertFalse(checker.tag_exists('mlil', {}))  # cached
 
+    def test_matches_from_all_sets(self):
+        with patch.object(checker.requests, 'get', side_effect=[
+            Response(200, {'data': [card('A')], 'total_cards': 2, 'has_more': True}),
+            Response(200, {'data': [card('B')], 'total_cards': 2, 'has_more': False}),
+            Response(200, {'data': [card('B')], 'total_cards': 2}),
+        ]) as get:
+            pages = [checker.get_matches({'type': 'elf'}, 'edhrec', page, {}) for page in (1, 2, 1)]  # the last is cached
+            checker.get_matches({'type': 'elf'}, 'released', 1, {})
+        self.assertEqual([(p['cards'][0]['name'], p['total'], p['more']) for p in pages],
+                         [('A', 2, True), ('B', 2, False), ('A', 2, True)])
+        queries = [call.kwargs['params'] for call in get.call_args_list]
+        self.assertEqual([q['page'] for q in queries], [1, 2, 1])
+        self.assertNotIn('set:', queries[0]['q'])
+        self.assertEqual(['not:reprint' in q['q'] for q in queries], [False, False, True])
+        self.assertEqual(checker.get_matches({'archidekt': 12}, 'edhrec', 1, {})['cards'], [])
+
     def test_deck_without_rules_does_not_search(self):
         self.assertEqual(checker.get_deck_cards({'archidekt': 12}, ['x'], {})['cards'], [])
 

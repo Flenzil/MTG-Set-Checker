@@ -734,6 +734,10 @@ progress::-moz-progress-bar {
   padding: var(--gap);
 }
 
+.page.wide {
+  max-width: 1500px;
+}
+
 .page-title {
   display: flex;
   flex-wrap: wrap;
@@ -741,6 +745,56 @@ progress::-moz-progress-bar {
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 20px;
+}
+
+/* All of a deck's matches */
+.deck-title {
+  display: flex;
+  align-items: stretch;
+  gap: 14px;
+}
+
+.matches-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.orders {
+  display: flex;
+}
+
+.orders a {
+  padding: 8px 12px;
+  border: 3px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: bold;
+  text-decoration: none;
+}
+
+.orders a + a {
+  margin-left: -3px;
+}
+
+.orders a:hover {
+  background: var(--hover);
+}
+
+.orders a[aria-current] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.load-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  margin-top: 14px;
 }
 
 .button {
@@ -783,9 +837,12 @@ progress::-moz-progress-bar {
   align-items: center;
 }
 
-.deck-row .button {
+.deck-buttons {
+  display: flex;
   flex: none;
+  gap: 10px;
   margin-right: 18px;
+  text-align: center;
 }
 
 .deck-link {
@@ -1058,6 +1115,16 @@ progress::-moz-progress-bar {
   .deck-links {
     flex-direction: column;
     align-items: flex-end;
+  }
+
+  .deck-buttons {
+    flex-direction: column;
+    margin: 10px 10px 10px 0;
+  }
+
+  .deck-buttons .button {
+    padding: 6px 10px;
+    font-size: 0.875rem;
   }
 
   .cards {

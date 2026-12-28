@@ -15,7 +15,12 @@ REQUEST_INTERVAL = 0.6
 CACHE_SECONDS = 60 * 60
 
 # Only new, playable cards are of interest
-FILTERS = 'not:reprint not:token (legal:commander or date>today)'
+PLAYABLE = 'not:token (legal:commander or date>today)'
+FILTERS = f'not:reprint {PLAYABLE}'
+
+# Ways to order cards from all sets, and which cards to include. A reprint
+# doesn't make a card new, but is otherwise better to show than an old printing
+ORDERS = {'edhrec': PLAYABLE, 'released': FILTERS}
 PREVIEW_CARDS = 20
 
 # Everything Scryfall calls the terms that we check the spelling of
@@ -202,22 +207,36 @@ def get_deck_cards(deck: dict | str, setlist: list[str], headers: dict) -> dict:
     return result
 
 
-def preview_deck(deck: dict | str, headers: dict) -> dict:
-    """Count the cards from all sets that match a deck's query, and get the newest few."""
-    query = f'({get_query(deck)}) {FILTERS}'
+def get_matches(deck: dict | str, order: str, page: int, headers: dict) -> dict:
+    """One page of the cards from all sets that match a deck's query.
 
-    cached = _cache_get(('preview', query))
+    Returns the cards, how many there are on all pages, whether there are more
+    pages, and any warnings from Scryfall about the query.
+    """
+    deck_query = get_query(deck)
+    if not deck_query.strip():
+        return {'cards': [], 'total': 0, 'more': False, 'warnings': ['This deck has nothing to look for yet.']}
+
+    query = f'({deck_query}) {ORDERS[order]}'
+    cached = _cache_get((order, page, query))
     if cached is not None:
         return cached
 
-    data = _request(f"{API}/cards/search", headers, {"order": "released", "dir": "desc", "q": query})
+    data = _request(f"{API}/cards/search", headers, {"order": order, "q": query, "page": page})
     result = {
-        'cards': [_parse_card(card) for card in data['data'][:PREVIEW_CARDS]],
+        'cards': [_parse_card(card) for card in data['data']],
         'total': data.get('total_cards', 0),
+        'more': data.get('has_more', False),
         'warnings': data.get('warnings') or [],
     }
-    _cache_set(('preview', query), result)
+    _cache_set((order, page, query), result)
     return result
+
+
+def preview_deck(deck: dict | str, headers: dict) -> dict:
+    """Count the cards from all sets that match a deck's query, and get the newest few."""
+    result = get_matches(deck, 'released', 1, headers)
+    return result | {'cards': result['cards'][:PREVIEW_CARDS]}
 
 
 def find_terms(deck: dict | str, field: str) -> list[str]:

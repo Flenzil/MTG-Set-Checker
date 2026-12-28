@@ -14,7 +14,7 @@
   </div>
 
   {% if saved %}
-    <p class="message" role="status">Saved {{ saved }}.</p>
+    <p class="message" role="status">Saved {{ saved }}. <a href="{{ url_for('deck_matches', name=saved) }}">See its matches from all sets</a></p>
   {% endif %}
 
   {% if decks %}
@@ -40,9 +40,12 @@
             </ul>
           {% endif %}
           </div>
+          <div class="deck-buttons">
           {% if deck.archidekt %}
             <a class="button secondary" href="https://archidekt.com/decks/{{ deck.archidekt }}" target="_blank" rel="noopener" aria-label="Open {{ deck.name }} in Archidekt">Archidekt</a>
           {% endif %}
+          <a class="button secondary" href="{{ url_for('deck_matches', name=deck.name) }}" aria-label="See all matches for {{ deck.name }}">All matches</a>
+          </div>
         </li>
       {% endfor %}
     </ul>

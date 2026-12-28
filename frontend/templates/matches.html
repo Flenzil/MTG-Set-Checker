@@ -1,0 +1,40 @@
+{% extends 'base.html' %}
+{% from 'colours.html' import colour_strip %}
+{% from 'card_list.html' import card_list %}
+
+{% block title %}{{ name }} matches | MTG Set Checker{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/results.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/matches.js') }}" defer></script>
+{% endblock %}
+
+{% block content %}
+<main class="page wide deck" id="matches" data-name="{{ name }}" data-order="{{ order }}" data-url="{{ url_for('match_cards') }}" {% if archidekt_id %}data-archidekt="{{ url_for('archidekt_cards', name=name) }}"{% endif %}>
+  <div class="page-title">
+    <div class="deck-title">{{ colour_strip(colours) }}<h1>{{ name }}</h1></div>
+    <div class="editor-actions">
+      {% if archidekt_id %}<a class="button secondary" href="https://archidekt.com/decks/{{ archidekt_id }}" target="_blank" rel="noopener">Archidekt ↗</a>{% endif %}
+      <a class="button secondary" href="{{ url_for('edit_deck', name=name) }}">Edit</a>
+    </div>
+  </div>
+
+  <div class="matches-bar">
+    <p id="status" role="status">Searching all sets</p>
+    <nav class="orders" aria-label="Order">
+      {% for value, label in [('edhrec', 'Most popular'), ('released', 'Newest')] %}
+        <a href="{{ url_for('deck_matches', name=name, order=value) }}" {% if order == value %}aria-current="true"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </nav>
+  </div>
+
+  <ul class="warnings" hidden></ul>
+  <p class="archidekt-error" hidden></p>
+  <ul class="cards"></ul>
+  <div class="load-more" id="load-more">
+    <p id="more-status" role="status"></p>
+    <button type="button" id="retry" hidden>Try again</button>
+  </div>
+  {{ card_list(name, archidekt_id) }}
+</main>
+{% endblock %}

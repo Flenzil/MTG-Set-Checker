@@ -22,6 +22,9 @@ pip install -r requirements.txt
 
 Searches are spaced out to respect [Scryfall's rate limits](https://scryfall.com/docs/api/rate-limits), so the first check of a set takes about half a second per deck. Results are then cached for an hour.
 
+## All sets
+"All matches" next to a deck on the Decks page shows every card from any set that suits it, which is handy for a new deck. The most popular cards in Commander come first, or you can switch to the newest. More cards load as you scroll. Selected cards are kept until you close the tab.
+
 ## Archidekt
 "Find on Archidekt" on the Decks page lists a user's public Archidekt decks and which of your decks they are linked to. You can link the rest to decks you already have, all in one go, or add them as new decks with the name and colours filled in. "Suggest rules" in the editor, in any of its views, offers the creature types and Scryfall tags that set a linked deck apart from your others. In the results, a linked deck has a link to its Archidekt page, and cards it already contains are faded and labelled. The username is remembered in config.yaml. This only reads from Archidekt, using an unofficial API that could change.
 

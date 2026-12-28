@@ -87,6 +87,20 @@ class EditorTest(unittest.TestCase):
             response = self.client.post('/decks/preview', data={'mode': 'search', 'search': 't:elf'})
         self.assertEqual((response.status_code, response.json['retry_after']), (429, 6))
 
+    def test_all_matches(self):
+        page = self.client.get('/decks/matches?name=Elves&order=released').text
+        self.assertRegex(page, r'aria-current="true">Newest')
+        self.assertEqual(self.client.get('/decks/matches?name=Gone').location, '/decks')
+
+        found = {'total': 9, 'more': True, 'warnings': [], 'cards': [{'name': 'A', 'set': 'x', 'link': '', 'img': ['']}]}
+        with patch.object(checker, 'get_matches', return_value=found) as matches:
+            results = self.client.get('/decks/matches/cards?name=Elves&order=edhrec&page=2').json
+        self.assertEqual(matches.call_args.args[1:3], ('edhrec', 2))
+        self.assertEqual((results['total'], results['more']), (9, True))
+        self.assertIn('value="1x A (x)"', results['html'])
+        for query in ['name=Gone&order=edhrec', 'name=Elves&order=rude', 'name=Elves&order=edhrec&page=0']:
+            self.assertEqual(self.client.get(f'/decks/matches/cards?{query}').status_code, 400)
+
     def test_other_sites_cannot_submit(self):
         response = self.client.post('/decks/delete', headers={'Origin': 'https://example.com'})
         self.assertEqual(response.status_code, 403)

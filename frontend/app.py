@@ -65,15 +65,19 @@ def deck():
         return jsonify(error='Unknown deck or no sets selected.'), 400
 
     result = checker.get_deck_cards(decks[name], codes, HEADERS)
-    misspelled = spelling.misspelled(decks[name], HEADERS)
+    return jsonify(count=len(result['cards']), **render_cards(decks[name], result))
+
+
+def render_cards(deck, result):
+    """Selectable cards as HTML, and what is wrong with the deck's query."""
+    misspelled = spelling.misspelled(deck, HEADERS)
     reported = [f'unknown keyword “{item["text"].lower()}”' for item in misspelled if item['field'] == 'keyword']
-    return jsonify(
-        count=len(result['cards']),
-        html=render_template('cards.html', cards=result['cards'], selectable=True),
+    return {
+        'html': render_template('cards.html', cards=result['cards'], selectable=True),
         # Scryfall has its own warning for unknown keywords
-        warnings=[text for text in result['warnings'] if not any(r in text.lower() for r in reported)],
-        misspelled=misspelled,
-    )
+        'warnings': [text for text in result['warnings'] if not any(r in text.lower() for r in reported)],
+        'misspelled': misspelled,
+    }
 
 
 @app.route('/decks')
@@ -89,6 +93,36 @@ def decks():
         for name, deck in checker.load_decks().items()
     ]
     return render_template('decks.html', decks=decks, saved=request.args.get('saved'))
+
+
+@app.route('/decks/matches')
+def deck_matches():
+    """Every card from any set that suits one deck. The cards are loaded by the page."""
+    decks = checker.load_decks()
+    name = request.args.get('name')
+    if name not in decks:
+        return redirect(url_for('decks'))
+    order = request.args.get('order')
+    return render_template(
+        'matches.html',
+        name=name,
+        archidekt_id=archidekt_id(decks[name]),
+        colours=deck_form.colours(decks[name]),
+        order=order if order in checker.ORDERS else 'edhrec',
+    )
+
+
+@app.route('/decks/matches/cards')
+def match_cards():
+    """One page of a deck's cards from all sets, as JSON containing rendered HTML."""
+    decks = checker.load_decks()
+    name, order = request.args.get('name'), request.args.get('order')
+    page = request.args.get('page', 1, type=int)
+    if name not in decks or order not in checker.ORDERS or page < 1:
+        return jsonify(error='Unknown deck or order.'), 400
+
+    result = checker.get_matches(decks[name], order, page, HEADERS)
+    return jsonify(total=result['total'], more=result['more'], **render_cards(decks[name], result))
 
 
 @app.route('/decks/edit')
