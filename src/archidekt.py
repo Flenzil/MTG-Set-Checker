@@ -50,7 +50,7 @@ def find_decks(username: str, headers: dict) -> list[dict]:
 
 
 def get_deck(deck_id: int, headers: dict) -> dict:
-    """A deck's name, the letters of its commanders' colours, and its cards.
+    """A deck's name, its commanders' names and the letters of their colours, and its cards.
 
     Each card maps to the category it's in if that is kept out of the deck, such
     as the maybeboard, or None if the card is in the deck itself.
@@ -71,6 +71,7 @@ def get_deck(deck_id: int, headers: dict) -> dict:
             places[name] = place and places.get(name, place)
         return {
             'name': data['name'],
+            'commander': ' & '.join(card['name'].split(' // ')[0] for card in commanders),
             'cards': places,
             'colours': sorted(identity) or (['c'] if commanders else []),
         }

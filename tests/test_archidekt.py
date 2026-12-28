@@ -129,15 +129,32 @@ class ArchidektTest(unittest.TestCase):
         deck = {'name': 'Partners', 'categories': [], 'cards': [
             card('A', ['Red'], 'Commander'), card('B', ['Blue'], 'Commander'), card('C', ['Green'], 'Ramp')]}
         with self.replies(Response(deck)):
-            self.assertEqual(archidekt.get_deck(5, {})['colours'], ['r', 'u'])
+            found = archidekt.get_deck(5, {})
             page = self.client.get('/decks/edit?archidekt=5').text  # cached
-        self.assertIn('value="Partners"', page)
+        self.assertEqual((found['colours'], found['commander']), (['r', 'u'], 'A & B'))
+        self.assertIn('value="A &amp; B"', page)
         self.assertEqual(page.count('checked'), 3)  # two colours and the form view
 
         with self.replies(Response({}, 404)):
             page = self.client.get('/decks/edit?archidekt=6')
         self.assertEqual(page.status_code, 200)
         self.assertIn('It may be private', page.text)
+
+    def test_new_decks_are_named_after_the_commander(self):
+        def deck(*cards):
+            return Response({'name': 'Warriors!', 'categories': [], 'cards': list(cards)})
+
+        for cards, name in [
+            ([card('Eris, Roar of the Storm // Back', ['Blue'], 'Commander')], 'Eris, Roar of the Storm'),
+            ([card('Gornog, the Red Reaper', ['Red'], 'Commander')], 'Warriors!'),  # there's one already
+            ([], 'Warriors!'),
+        ]:
+            archidekt._cache.clear()
+            with self.subTest(name), self.replies(deck(*cards)):
+                self.assertIn(f'name="name" value="{name}"', self.client.get('/decks/edit?archidekt=7').text)
+                found = self.client.get('/archidekt/deck?id=https://archidekt.com/decks/7/x').json  # cached
+                self.assertEqual(found['name'], name)
+        self.assertEqual(self.client.get('/archidekt/deck?id=x').status_code, 400)
 
 
 if __name__ == '__main__':

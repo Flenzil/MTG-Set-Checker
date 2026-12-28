@@ -128,7 +128,14 @@ def new_deck(deck_id):
     if values['colours']:
         # Show them in the other views too
         values |= deck_form.values_from_deck(deck_form.deck_from_values(values))
-    return render_editor(values, name=found['name'])
+    return render_editor(values, name=new_name(found))
+
+
+def new_name(found):
+    """What to call a deck from Archidekt: its commander, unless there's already a deck called that."""
+    if found['commander'] and found['commander'] not in checker.load_decks():
+        return found['commander']
+    return found['name']
 
 
 @app.route('/decks/edit', methods=['POST'])
@@ -270,6 +277,18 @@ def set_archidekt_user():
         return render_archidekt(username, error=str(e)), 400
     config.save(archidekt_user=username)
     return redirect(url_for('archidekt_decks'))
+
+
+@app.route('/archidekt/deck')
+def archidekt_deck():
+    """What to fill in for a new deck that is linked to an Archidekt deck."""
+    try:
+        found = archidekt.get_deck(deck_form.parse_archidekt(request.args.get('id', '')), HEADERS)
+    except deck_store.DeckError as e:
+        return jsonify(error=str(e)), 400
+    except archidekt.ArchidektError as e:
+        return jsonify(error=str(e)), 502
+    return jsonify(name=new_name(found), colours=found['colours'])
 
 
 @app.route('/archidekt/cards')

@@ -114,6 +114,44 @@ function linkArchidekt() {
 field('archidekt').addEventListener('input', linkArchidekt);
 linkArchidekt();
 
+/* Fill in a new deck's name and colours from Archidekt, unless they already have been */
+let filledName = '';
+let filledColours = '';
+let latestFill = 0;
+
+async function fillFromArchidekt() {
+  const current = ++latestFill;
+  if (field('original').value || document.getElementById('open-archidekt').hidden) return;
+  let found;
+  try {
+    const id = field('archidekt').value.trim();
+    const response = await fetch(`${editor.dataset.archidektDeck}?${new URLSearchParams({ id })}`);
+    if (!response.ok) return;
+    found = await response.json();
+  } catch {
+    return; // only a convenience, so not worth interrupting for
+  }
+  if (current !== latestFill) return;
+
+  // Ones that came from another link can be replaced
+  if ([filledName, ''].includes(field('name').value.trim())) {
+    field('name').value = found.name;
+    filledName = found.name;
+  }
+  const colours = [...editor.querySelectorAll('[name="colour"]')];
+  const chosen = colours.filter((box) => box.checked).map((box) => box.value).join();
+  if (mode === 'form' && ['', filledColours].includes(chosen)) {
+    for (const box of colours) box.checked = found.colours.includes(box.value);
+    filledColours = colours.filter((box) => box.checked).map((box) => box.value).join();
+    if (chosen !== filledColours) rulesEdited = true;
+  }
+}
+
+field('archidekt').addEventListener('change', fillFromArchidekt);
+field('archidekt').addEventListener('input', (event) => {
+  if (event.inputType === 'insertFromPaste') fillFromArchidekt();
+});
+
 let lossAccepted = false;
 let saving = false;
 
