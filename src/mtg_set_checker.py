@@ -158,8 +158,11 @@ def encapsulate_string(string):
 
 
 def load_decks() -> dict[str, dict | str]:
-    with open(DECKS_FILE) as f:
-        return yaml.safe_load(f) or {}
+    try:
+        with open(DECKS_FILE, encoding='utf-8') as f:
+            return yaml.safe_load(f) or {}
+    except FileNotFoundError:
+        return {}
 
 
 def get_deck_cards(deck: dict | str, setlist: list[str], headers: dict) -> dict:

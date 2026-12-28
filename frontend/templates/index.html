@@ -37,7 +37,12 @@
         <h1>The set list didn't load</h1>
         <p>{{ error }} Wait a minute, then reload the page.</p>
       </div>
-    {% elif not selected %}
+    {% elif not decks %}
+    <div class="notice">
+      <h1>Add your first deck</h1>
+      <p>Tell the checker what each deck is looking for, then come back to check a set. <a href="{{ url_for('decks') }}">Go to Decks</a></p>
+    </div>
+  {% elif not selected %}
       <div class="notice">
         <h1>Pick a set to check</h1>
         <p>Tick one or more sets to see which of their new cards suit your {{ decks|length }} decks.</p>

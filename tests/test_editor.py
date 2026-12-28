@@ -35,6 +35,14 @@ class EditorTest(unittest.TestCase):
         self.client.post('/decks/delete', data={'original': 'Elves', 'version': self.version()})
         self.assertEqual(list(checker.load_decks()), ['Cats & <Dogs>'])
 
+    def test_no_deck_file_yet(self):
+        os.unlink(checker.DECKS_FILE)
+        self.assertEqual(self.client.get('/decks').status_code, 200)
+        with patch.object(checker, 'get_sets', return_value=[]):
+            self.assertIn('Add your first deck', self.client.get('/').text)
+        self.client.post('/decks/edit', data={'name': 'Cats', 'mode': 'search', 'search': 't:cat'})
+        self.assertEqual(checker.load_decks(), {'Cats': 't:cat'})
+
     def test_rejected_save_keeps_what_was_typed(self):
         response = self.client.post('/decks/edit', data={'name': 'Elves', 'mode': 'form', 'match-type': 'druid'})
         self.assertEqual(response.status_code, 400)

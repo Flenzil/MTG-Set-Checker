@@ -1,0 +1,16 @@
+# Copy this to deck_queries.yaml, or add decks from the Decks page.
+
+Gornog, the Red Reaper:
+  commander: red
+  type: warrior
+  oracle: coward
+  otag: typal-warrior
+
+Breya, Etherium Shaper:
+  commander: yore-tiller
+  otag: synergy-artifact
+  all:
+    - type: artifact
+    - otag: death-trigger-self
+
+Thurid, Mare of Destiny: commander:w (t:horse or t:pegasus or t:unicorn)

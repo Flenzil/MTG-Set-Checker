@@ -2,3 +2,4 @@ venv/
 makefile
 __pycache__/
 config.yaml
+deck_queries.yaml
