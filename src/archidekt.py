@@ -3,6 +3,7 @@
 Archidekt's API is unofficial and undocumented, so anything that goes wrong is
 raised as an ArchidektError for the rest of the app to carry on without.
 """
+from collections import Counter
 import re
 import threading
 import time
@@ -23,6 +24,10 @@ _cache = {}
 
 
 class ArchidektError(Exception):
+    pass
+
+
+class DeckNotFound(ArchidektError):
     pass
 
 
@@ -69,6 +74,31 @@ def get_deck(deck_id: int, headers: dict) -> dict:
         }
     except (KeyError, TypeError) as e:
         raise ArchidektError("Archidekt's reply wasn't in the expected format.") from e
+
+
+def get_profile(deck_id: int, headers: dict) -> dict:
+    """How many of a deck's cards have each Scryfall tag and creature type."""
+    data = _get(f'{API}/{deck_id}/', headers)
+    tags, types, size = Counter(), Counter(), 0
+    try:
+        outside = {c['name'] for c in data['categories'] if not c['includedInDeck']}
+        for card in data['cards']:
+            if card.get('deletedAt') or outside & set(card['categories'] or []):
+                continue
+            details = card['card']['oracleCard']
+            size += 1
+            tags.update({tag_slug(tag) for tag in details['oTags'] + details['inheritedTags']})
+            if 'Creature' in details['types']:
+                types.update({type.lower() for type in details['subTypes']})
+    except (KeyError, TypeError) as e:
+        raise ArchidektError("Archidekt's reply wasn't in the expected format.") from e
+    return {'size': size, 'tags': dict(tags), 'types': dict(types)}
+
+
+def tag_slug(tag: str) -> str:
+    """Write a tag the way Scryfall searches do: 'gains +1/+1 counters' is 'gains-pp-counters'."""
+    tag = tag.lower().replace('+1/+1', 'pp').replace('-1/-1', 'mm').replace("'", '')
+    return re.sub(r'[^a-z0-9]+', '-', tag).strip('-')
 
 
 def card_key(name: str) -> str:
@@ -119,7 +149,7 @@ def _get(url: str, headers: dict, params: dict | None = None) -> dict:
         try:
             response = requests.get(url, headers=headers, params=params, timeout=20)
             if response.status_code == 404:
-                raise ArchidektError("Archidekt couldn't find that deck. It may be private.")
+                raise DeckNotFound("Archidekt couldn't find that deck. It may be private.")
             if response.status_code != 200:
                 raise ArchidektError(f'Archidekt returned an error ({response.status_code}).')
             data = response.json()

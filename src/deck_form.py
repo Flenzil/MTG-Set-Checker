@@ -78,7 +78,7 @@ def deck_from_values(values: dict):
     """The deck described by the values, or None if it has no rules."""
     archidekt_id, rules = _split_archidekt(_rules_from_values(values))
     if values['archidekt']:
-        archidekt_id = _parse_archidekt(values['archidekt'])
+        archidekt_id = parse_archidekt(values['archidekt'])
     if not rules or not archidekt_id:
         return rules or None
     if isinstance(rules, str):
@@ -98,7 +98,7 @@ def _split_archidekt(deck) -> tuple:
     return deck.get('archidekt'), rules
 
 
-def _parse_archidekt(text: str) -> int:
+def parse_archidekt(text: str) -> int:
     match = re.fullmatch(r'(\d+)', text) or re.search(r'archidekt\.com/decks/(\d+)', text)
     if not match:
         raise deck_store.DeckError('Use the link to the Archidekt deck, or the number in it.')

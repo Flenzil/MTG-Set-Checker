@@ -26,7 +26,7 @@
 
   <p class="message" id="message" role="alert" {% if not error %}hidden{% endif %}>{{ error or '' }}</p>
 
-  <form class="editor" id="editor" method="POST" action="{{ url_for('edit_deck') }}" data-convert="{{ url_for('convert_deck') }}" data-tags="{{ url_for('check_tag') }}" data-preview="{{ url_for('preview_deck') }}" {% if error %}data-edited{% endif %}>
+  <form class="editor" id="editor" method="POST" action="{{ url_for('edit_deck') }}" data-convert="{{ url_for('convert_deck') }}" data-suggestions="{{ url_for('suggest_rules') }}" data-tags="{{ url_for('check_tag') }}" data-preview="{{ url_for('preview_deck') }}" {% if error %}data-edited{% endif %}>
     <input type="hidden" name="original" value="{{ original or '' }}">
     <input type="hidden" name="version" value="{{ version or '' }}">
     <input type="hidden" name="simple" value="{{ 'true' if values.simple else 'false' }}">
@@ -62,6 +62,18 @@
         <legend>Show cards matching any of these</legend>
         <p class="hint">One per line.</p>
         {{ field_inputs('match') }}
+      </fieldset>
+
+      <fieldset id="suggestions">
+        <legend>Suggestions from your decklist</legend>
+        <p class="hint" id="suggest-status" role="status">Finds what sets the linked Archidekt deck apart from your other decks. Click a suggestion to add it.</p>
+        <button type="button" id="suggest" class="secondary">Suggest rules</button>
+        {% for field, label, _ in fields if field in ('type', 'otag') %}
+          <div class="suggestion-group" data-field="{{ field }}" hidden>
+            <h3>{{ label }}</h3>
+            <div class="suggestions"></div>
+          </div>
+        {% endfor %}
       </fieldset>
 
       <fieldset>

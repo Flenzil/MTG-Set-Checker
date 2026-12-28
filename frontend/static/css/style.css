@@ -680,6 +680,35 @@ progress::-moz-progress-bar {
   gap: 20px;
 }
 
+.suggestion-group {
+  margin-top: 16px;
+}
+
+.suggestion-group h3 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+
+.suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.suggestions button {
+  padding: 5px 10px;
+  border: 2px dashed var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: normal;
+}
+
+.suggestions button:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+
 .editor-actions {
   display: flex;
   flex-wrap: wrap;

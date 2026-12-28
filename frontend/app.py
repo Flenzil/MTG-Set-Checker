@@ -3,7 +3,7 @@ import os
 import re
 from urllib.parse import urlsplit
 
-from src import archidekt, config, deck_form, deck_store
+from src import archidekt, config, deck_form, deck_store, suggestions
 from src import mtg_set_checker as checker
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -200,6 +200,20 @@ def archidekt_cards():
         return jsonify(error='This deck is not linked to Archidekt.'), 400
     try:
         return jsonify(archidekt.get_deck(deck_id, HEADERS)['cards'])
+    except archidekt.ArchidektError as e:
+        return jsonify(error=str(e)), 502
+
+
+@app.route('/archidekt/suggestions')
+def suggest_rules():
+    """Creature types and tags that set an Archidekt deck apart from our other decks."""
+    try:
+        deck_id = deck_form.parse_archidekt(request.args.get('id', ''))
+    except deck_store.DeckError as e:
+        return jsonify(error=str(e)), 400
+    others = [id for id in map(archidekt_id, checker.load_decks().values()) if id]
+    try:
+        return jsonify(suggestions.suggest(deck_id, others, HEADERS))
     except archidekt.ArchidektError as e:
         return jsonify(error=str(e)), 502
 

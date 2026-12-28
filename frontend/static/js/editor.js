@@ -70,6 +70,81 @@ window.addEventListener('beforeunload', (event) => {
   if (unsaved) event.preventDefault();
 });
 
+async function lookUpTag(name) {
+  const response = await fetch(`${editor.dataset.tags}?${new URLSearchParams({ name })}`);
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error);
+  return data;
+}
+
+/* Suggestions */
+const SUGGESTED_TAGS = 12;
+const suggestButton = document.getElementById('suggest');
+const suggestStatus = document.getElementById('suggest-status');
+const lines = (name) => field(name).value.split('\n').map((line) => line.trim().toLowerCase()).filter(Boolean);
+
+function addSuggestion(name, { value, count }) {
+  const group = editor.querySelector(`.suggestion-group[data-field="${name}"]`);
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = `+ ${value} (${count})`;
+  button.title = `${count} cards in the deck`;
+  button.addEventListener('click', () => {
+    const box = field(`match-${name}`);
+    if (!lines(`match-${name}`).includes(value)) box.value = [box.value.trimEnd(), value].filter(Boolean).join('\n');
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    button.remove();
+    group.hidden = !group.querySelector('button');
+  });
+  group.querySelector('.suggestions').append(button);
+  group.hidden = false;
+}
+
+async function suggestRules() {
+  if (!field('archidekt').value.trim()) {
+    suggestStatus.textContent = 'Fill in the Archidekt deck at the top first.';
+    return;
+  }
+  for (const group of editor.querySelectorAll('.suggestion-group')) {
+    group.querySelector('.suggestions').replaceChildren();
+    group.hidden = true;
+  }
+  suggestButton.disabled = true;
+  suggestStatus.textContent = 'Comparing with your other decks. This takes longer the first time.';
+
+  try {
+    const response = await fetch(`${editor.dataset.suggestions}?${new URLSearchParams({ id: field('archidekt').value.trim() })}`);
+    const found = await response.json();
+    if (!response.ok) throw new Error(found.error);
+    const isNew = (name) => ({ value }) => !lines(`match-${name}`).includes(value) && !lines(`exclude-${name}`).includes(value);
+
+    const types = found.type.filter(isNew('type'));
+    for (const type of types) addSuggestion('type', type);
+
+    // Only offer tags that Scryfall knows
+    suggestStatus.textContent = 'Checking tags with Scryfall.';
+    let shown = 0;
+    for (const tag of found.otag.filter(isNew('otag'))) {
+      if (shown === SUGGESTED_TAGS) break;
+      if ((await lookUpTag(tag.value)).exists) {
+        addSuggestion('otag', tag);
+        shown++;
+      }
+    }
+    suggestStatus.textContent = types.length + shown
+      ? 'Click a suggestion to add it. The number is how many cards in the deck have it.'
+      : 'Nothing new stands out in this deck.';
+  } catch (error) {
+    suggestStatus.textContent = `The suggestions couldn't all be loaded. ${error.message}`;
+  } finally {
+    suggestButton.disabled = false;
+  }
+}
+
+suggestButton.addEventListener('click', suggestRules);
+// A new deck started from Archidekt has no rules yet, so offer some straight away
+if (!field('original').value && field('archidekt').value && mode === 'form') suggestRules();
+
 /* Preview */
 const preview = document.getElementById('preview-results');
 const previewStatus = document.getElementById('preview-status');
@@ -83,10 +158,8 @@ async function checkTags(tags, warnings, isCurrent) {
     tagStatus.textContent = `Checking tags (${i + 1} of ${tags.length})`;
     tagStatus.hidden = false;
     try {
-      const response = await fetch(`${editor.dataset.tags}?${new URLSearchParams({ name: tag })}`);
-      const data = await response.json();
+      const data = await lookUpTag(tag);
       if (!isCurrent()) return;
-      if (!response.ok) throw new Error(data.error);
       if (!data.exists) {
         found.push(`No cards have the tag "${tag}". Check its spelling.`);
         showWarnings(preview, found);
