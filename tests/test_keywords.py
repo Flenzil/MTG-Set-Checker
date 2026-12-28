@@ -51,6 +51,13 @@ class KeywordsTest(unittest.TestCase):
         self.assertEqual(names('fall'), ['landfall'])
         self.assertEqual(names('!'), [])
 
+    def test_descriptions(self):
+        client = app.test_client()
+        self.assertEqual(client.get('/keywords/search?q=scry').json, [{
+            'name': 'scry', 'description': 'Look at the top cards of your library, and put any of them on the bottom.'}])
+        keywords._record.data = ['brand new']
+        self.assertEqual(keywords.search('brand', {}), [{'name': 'brand new', 'description': ''}])
+
     def test_misspelled_keywords_are_flagged(self):
         deck = {'keyword': ['flying', 'flyign'], 'oracle': 'flyign', 'any': [{'kw': 'first-strike'}]}
         scryfall = ['Invalid expression “keyword:flyign” was ignored. Unknown keyword “flyign”', 'Other']

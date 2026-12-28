@@ -4,10 +4,15 @@ They cover keyword abilities like flying, keyword actions like scry and ability
 words like landfall.
 """
 import difflib
+import json
+import os
 import re
 
 from src import mtg_set_checker as checker
-from src.record import Record
+from src.record import BASE_DIR, Record
+
+# Scryfall has none
+DESCRIPTIONS_FILE = os.path.join(BASE_DIR, 'keyword_descriptions.json')
 
 CATALOGS = ['keyword-abilities', 'keyword-actions', 'ability-words']
 
@@ -52,13 +57,19 @@ def search(text: str, headers: dict) -> list[dict]:
 
     ranks = {keyword: rank(keyword) for keyword in load(headers)}
     matches = sorted((rank, keyword) for keyword, rank in ranks.items() if rank is not None)
-    return [{'name': keyword} for _, keyword in matches]
+    descriptions = _read_descriptions()
+    return [{'name': keyword, 'description': descriptions.get(keyword, '')} for _, keyword in matches]
 
 
 def closest(keyword: str, headers: dict) -> str | None:
     """The most similar keyword, for fixing typos."""
     matches = difflib.get_close_matches(keyword.lower(), load(headers), n=1, cutoff=0.8)
     return matches[0] if matches else None
+
+
+def _read_descriptions() -> dict[str, str]:
+    with open(DESCRIPTIONS_FILE, encoding='utf-8') as f:
+        return json.load(f)
 
 
 def _download(headers: dict) -> list[str]:
