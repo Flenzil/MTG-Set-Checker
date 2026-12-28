@@ -332,7 +332,13 @@ editor.addEventListener('change', (event) => {
   if (checkedBoxes.includes(event.target)) checkSpelling();
 });
 
-addAutocomplete(checkedBoxes, { otag: editor.dataset.searchOtag, keyword: editor.dataset.searchKeyword }, checkSpelling);
+const suggestedBoxes = ['match-type', 'exclude-type', 'match-name', 'exclude-name'].map(field);
+addAutocomplete([...checkedBoxes, ...suggestedBoxes], {
+  otag: editor.dataset.searchOtag,
+  keyword: editor.dataset.searchKeyword,
+  type: editor.dataset.searchType,
+  name: editor.dataset.searchName,
+}, checkSpelling);
 
 /* Preview */
 const preview = document.getElementById('preview-results');

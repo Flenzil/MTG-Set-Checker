@@ -1,7 +1,9 @@
-/* Suggests tags and keywords while one is being typed in the deck editor. Used by editor.js */
-const TERM_NAMES = { otag: '(?:otag|oracletag|function)', keyword: '(?:keyword|kw)' };
+/* Suggests tags, keywords, types and card names while one is being typed in the deck editor. Used by editor.js */
+const TERM_NAMES = { otag: '(?:otag|oracletag|function)', keyword: '(?:keyword|kw)', type: '(?:type|t)', name: 'name' };
+// There are so many card names that two letters would match thousands
+const MIN_LENGTH = { name: 3 };
 
-/* The tag or keyword that a position in a box's text is in, or null if it isn't in one.
+/* The tag, keyword, type or name that a position in a box's text is in, or null if it isn't in one.
    write gives the text to put between start and end to change it. */
 function findTerm(box, index) {
   const before = box.value.slice(0, index);
@@ -16,29 +18,35 @@ function findTerm(box, index) {
     if (box.name.endsWith(`-${field}`)) return term(field, line.replace(/^\s*"?/, ''), /^[^"]*/, (name) => name);
 
     // In a search, one with spaces needs quotes
-    const search = line.match(new RegExp(`\\b${names}:(?:(")([^"]*)|([\\w'!-]*))$`));
+    const search = line.match(new RegExp(`\\b${names}:(?:(")([^"]*)|([\\w\\p{L}'!-]*))$`, 'u'));
     if (search) {
       const found = search[1]
-        ? term(field, search[2], /^[\w '!-]*(?=")|^[\w'!-]*/, (name) => name + endQuote('"', found.end))
-        : term(field, search[3], /^[\w'!-]*/, (name) => (/[^\w-]/.test(name) ? `"${name}"` : name));
+        ? term(field, search[2], /^[^":()]*(?=")|^[\w\p{L}'!-]*/u, (name) => name + endQuote('"', found.end))
+        : term(field, search[3], /^[\w\p{L}'!-]*/u, (name) => (/[^\w-]/.test(name) ? `"${name}"` : name));
       return found;
     }
     if (box.name !== 'yaml') continue;
 
     // otag: mill, or otag: [mill, recursion]
-    const yaml = line.match(new RegExp(`^[\\s-]*${names}:\\s*(?:\\[(?:[^\\]]*,)?\\s*)?(["']?)([^"\\[\\],:#]*)$`))
-      || (isInList(before, names) && line.match(/^\s*-\s+(["']?)([^"[\],:#]*)$/));
+    const value = `(?:"([^"]*)|'((?:[^']|'')*)|((?:[^\\s"'\\[\\],:#][^"\\[\\],:#]*)?))$`;
+    const earlier = `(?:\\[(?:(?:"[^"]*"|'[^']*'|[^"'\\]])*,)?\\s*)?`;
+    const yaml = line.match(new RegExp(`^[\\s-]*${names}:\\s*${earlier}${value}`))
+      || (isInList(before, names) && line.match(new RegExp(`^\\s*-\\s+${value}`)));
     if (yaml) {
-      const [, quote, text] = yaml;
-      if (!quote) return term(field, text, /^[^"[\],:#]*/, (name) => name);
+      const [, double, single, plain] = yaml;
+      if (plain !== undefined) return term(field, plain, /^[^"[\],:#]*/, quoteYaml);
+      const quote = double === undefined ? "'" : '"';
       const rest = quote === '"' ? /^[^"]*(?=")|^[\w-]*/ : /^[^']*(?=')|^[\w-]*/;
-      const found = term(field, text, rest, (name) => (
+      const found = term(field, double ?? single, rest, (name) => (
         (quote === "'" ? name.replaceAll("'", "''") : name) + endQuote(quote, found.end)));
       return found;
     }
   }
   return null;
 }
+
+/* Some characters, like the comma in a card's name, mean something else in YAML without quotes */
+const quoteYaml = (name) => (/^[^\p{L}\p{N}]|[,:#[\]{}]/u.test(name) ? `'${name.replaceAll("'", "''")}'` : name);
 
 /* Every place that a box has a tag or keyword */
 function findTerms(box, field, text) {
@@ -156,7 +164,7 @@ function addAutocomplete(boxes, urls, onChoose) {
   async function suggest() {
     const current = ++latest;
     const term = typed();
-    if (!term || term.text.trim().length < 2) return close();
+    if (!term || term.text.trim().length < (MIN_LENGTH[term.field] ?? 2)) return close();
     let results;
     try {
       const response = await fetch(`${urls[term.field]}?${new URLSearchParams({ q: term.text })}`);
@@ -171,13 +179,13 @@ function addAutocomplete(boxes, urls, onChoose) {
     hideTooltip();
     if (!found.length || (found.length === 1 && found[0].name === term.text)) return close();
 
-    list.replaceChildren(...found.map(({ name, description, cards }, i) => {
+    list.replaceChildren(...found.map(({ name, description, cards, kind }, i) => {
       const item = document.createElement('li');
       item.id = `completion-${i}`;
       item.dataset.name = name;
       item.setAttribute('role', 'option');
       item.setAttribute('aria-selected', 'false');
-      for (const [part, text] of [['b', name], ['span', cards?.toLocaleString()], ['p', description]]) {
+      for (const [part, text] of [['b', name], ['span', kind ?? cards?.toLocaleString()], ['p', description]]) {
         if (!text) continue;
         const element = document.createElement(part);
         element.textContent = text;

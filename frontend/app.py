@@ -3,7 +3,7 @@ import os
 import re
 from urllib.parse import urlsplit
 
-from src import archidekt, config, deck_form, deck_store, keywords, spelling, suggestions, tags
+from src import archidekt, card_lists, config, deck_form, deck_store, keywords, spelling, suggestions, tags
 from src import mtg_set_checker as checker
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -244,6 +244,16 @@ def search_tags():
 @app.route('/keywords/search')
 def search_keywords():
     return jsonify(keywords.search(request.args.get('q', ''), HEADERS))
+
+
+@app.route('/types/search')
+def search_types():
+    return jsonify(card_lists.search_types(request.args.get('q', ''), HEADERS))
+
+
+@app.route('/names/search')
+def search_names():
+    return jsonify(card_lists.search_names(request.args.get('q', ''), HEADERS))
 
 
 @app.route('/archidekt')

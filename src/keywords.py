@@ -9,6 +9,7 @@ import os
 import re
 
 from src import mtg_set_checker as checker
+from src.matching import best_matches
 from src.record import BASE_DIR, Record
 
 # Scryfall has none
@@ -29,10 +30,6 @@ def simplify(keyword: str) -> str:
     return re.sub(r'[^a-z0-9]', '', keyword.lower())
 
 
-def _dashed(keyword: str) -> str:
-    return re.sub(r'[^a-z0-9]+', '-', keyword.lower()).strip('-')
-
-
 def load(headers: dict) -> list[str]:
     return _record.load(headers)
 
@@ -44,29 +41,8 @@ def exists(keyword: str, headers: dict) -> bool:
 
 def search(text: str, headers: dict) -> list[dict]:
     """Keywords to suggest for one that's partly typed, best matches first."""
-    # So 'land-' doesn't match 'landfall'
-    ended_words = f'-{_dashed(text)}-' if text.endswith(('-', ' ')) else ''
-    text = simplify(text)
-    if not text:
-        return []
-
-    def rank(keyword):
-        if ended_words not in f'-{_dashed(keyword)}':
-            return None
-        name = simplify(keyword)
-        if name == text:
-            return 0
-        if name.startswith(text):
-            return 1
-        words = keyword.split()
-        if any(simplify(''.join(words[i:])).startswith(text) for i in range(1, len(words))):
-            return 2
-        return 3 if text in name and len(text) > 2 else None
-
-    ranks = {keyword: rank(keyword) for keyword in load(headers)}
-    matches = sorted((rank, keyword) for keyword, rank in ranks.items() if rank is not None)
     descriptions = _read_descriptions()
-    return [{'name': keyword, 'description': descriptions.get(keyword, '')} for _, keyword in matches]
+    return [{'name': keyword, 'description': descriptions.get(keyword, '')} for keyword in best_matches(text, load(headers))]
 
 
 def closest(keyword: str, headers: dict) -> str | None:
