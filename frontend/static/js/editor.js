@@ -92,6 +92,180 @@ document.addEventListener('click', async (event) => {
   }
 });
 
+async function lookUpTag(name) {
+  const response = await fetch(`${editor.dataset.tags}?${new URLSearchParams({ name })}`);
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error);
+  return data;
+}
+
+/* Suggestions */
+const SUGGESTED_TAGS = 12;
+const suggestButton = document.getElementById('suggest');
+const suggestStatus = document.getElementById('suggest-status');
+const lines = (name) => field(name).value.split('\n').map((line) => line.trim().toLowerCase()).filter(Boolean);
+
+/* Whether a rule is already in the view being edited */
+function hasRule(name, value) {
+  if (mode === 'yaml') return field('yaml').value.toLowerCase().split(/[^\w-]+/).includes(value);
+  return lines(`match-${name}`).includes(value) || lines(`exclude-${name}`).includes(value);
+}
+
+async function addRule(name, value) {
+  const box = field(mode === 'yaml' ? 'yaml' : `match-${name}`);
+  if (mode === 'yaml') {
+    const body = new FormData(editor);
+    body.set('rule-field', name);
+    body.set('rule-value', value);
+    const response = await fetch(editor.dataset.addRule, { method: 'POST', body });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error);
+    box.value = data.yaml;
+  } else if (!lines(`match-${name}`).includes(value)) {
+    box.value = [box.value.trimEnd(), value].filter(Boolean).join('\n');
+  }
+  box.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+function addSuggestion(name, { value, count }) {
+  const group = editor.querySelector(`.suggestion-group[data-field="${name}"]`);
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = `+ ${value} (${count})`;
+  button.title = `${count} cards in the deck`;
+  button.addEventListener('click', async () => {
+    // One at a time, as each addition builds on the last
+    const buttons = editor.querySelectorAll('.suggestions button');
+    for (const other of buttons) other.disabled = true;
+    try {
+      await addRule(name, value);
+      button.remove();
+      showMessage('');
+    } catch (error) {
+      showMessage(error.message);
+    }
+    for (const other of buttons) other.disabled = false;
+    group.hidden = !group.querySelector('button');
+  });
+  group.querySelector('.suggestions').append(button);
+  group.hidden = false;
+}
+
+async function suggestRules() {
+  if (!field('archidekt').value.trim()) {
+    suggestStatus.textContent = 'Fill in the Archidekt deck at the top first.';
+    return;
+  }
+  for (const group of editor.querySelectorAll('.suggestion-group')) {
+    group.querySelector('.suggestions').replaceChildren();
+    group.hidden = true;
+  }
+  suggestButton.disabled = true;
+  suggestStatus.textContent = 'Comparing with your other decks. This takes longer the first time.';
+
+  try {
+    const response = await fetch(`${editor.dataset.suggestions}?${new URLSearchParams({ id: field('archidekt').value.trim() })}`);
+    const found = await response.json();
+    if (!response.ok) throw new Error(found.error);
+    const isNew = (name) => ({ value }) => !hasRule(name, value);
+
+    const types = found.type.filter(isNew('type'));
+    for (const type of types) addSuggestion('type', type);
+
+    // Only offer tags that Scryfall knows
+    suggestStatus.textContent = 'Checking tags with Scryfall.';
+    let shown = 0;
+    for (const tag of found.otag.filter(isNew('otag'))) {
+      if (shown === SUGGESTED_TAGS) break;
+      if ((await lookUpTag(tag.value)).exists) {
+        addSuggestion('otag', tag);
+        shown++;
+      }
+    }
+    suggestStatus.textContent = types.length + shown
+      ? 'Click a suggestion to add it. The number is how many cards in the deck have it.'
+      : 'Nothing new stands out in this deck.';
+  } catch (error) {
+    suggestStatus.textContent = `The suggestions couldn't all be loaded. ${error.message}`;
+  } finally {
+    suggestButton.disabled = false;
+  }
+}
+
+suggestButton.addEventListener('click', suggestRules);
+// A new deck started from Archidekt has no rules yet, so offer some straight away
+if (!field('original').value && field('archidekt').value && mode === 'form') suggestRules();
+
+/* Spelling of tags, checked when a line is finished or a box is left */
+const spellingLists = [...editor.querySelectorAll('.spelling')];
+const wholeWord = (tag) => new RegExp(`(?<![\\w-])${tag}(?![\\w-])`, 'gi');
+let latestCheck = 0;
+
+async function checkSpelling() {
+  const current = ++latestCheck;
+  let misspelled;
+  try {
+    const response = await fetch(editor.dataset.checkTags, { method: 'POST', body: new FormData(editor) });
+    if (!response.ok) return;
+    misspelled = await response.json();
+  } catch {
+    return; // only a convenience, so not worth interrupting for
+  }
+  if (current !== latestCheck) return;
+
+  for (const list of spellingLists) {
+    const box = field(list.dataset.box);
+    const isShown = list.dataset.box === mode || (mode === 'form' && list.dataset.box.endsWith('-otag'));
+    const found = isShown ? misspelled.filter(({ tag }) => wholeWord(tag).test(box.value)) : [];
+    showWarnings(list, [], found, ({ tag, suggestion }) => {
+      box.value = box.value.replace(wholeWord(tag), suggestion);
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+      checkSpelling();
+    });
+  }
+}
+
+const hasTags = (box) => /^(match-otag|exclude-otag|search|yaml)$/.test(box.name);
+editor.addEventListener('input', (event) => {
+  if (hasTags(event.target) && ['insertLineBreak', 'insertFromPaste'].includes(event.inputType)) checkSpelling();
+});
+// Fires on leaving a box that was edited
+editor.addEventListener('change', (event) => {
+  if (hasTags(event.target)) checkSpelling();
+});
+
+/* Preview */
+const preview = document.getElementById('preview-results');
+const previewStatus = document.getElementById('preview-status');
+const previewWarnings = preview.querySelector('.warnings');
+let latestPreview = 0;
+
+document.getElementById('preview').addEventListener('click', async () => {
+  const current = ++latestPreview;
+  showMessage('');
+  showWarnings(previewWarnings, [], []);
+  preview.querySelector('.cards').replaceChildren();
+  previewStatus.textContent = 'Searching';
+  preview.hidden = false;
+
+  let data;
+  try {
+    const response = await fetch(editor.dataset.preview, { method: 'POST', body: new FormData(editor) });
+    data = await response.json();
+    if (response.status === 429) data.error += ` Try again in ${data.retry_after} seconds.`;
+    if (!response.ok) throw new Error(data.error);
+  } catch (error) {
+    if (current === latestPreview) previewStatus.textContent = error.message;
+    return;
+  }
+  if (current !== latestPreview) return;
+
+  const matches = `${data.total.toLocaleString()} ${data.total === 1 ? 'card matches' : 'cards match'} across all sets`;
+  previewStatus.textContent = data.total > data.shown ? `${matches}. Showing the newest ${data.shown}.` : `${matches}.`;
+  showWarnings(previewWarnings, data.warnings, []);
+  preview.querySelector('.cards').innerHTML = data.html;
+});
+
 document.getElementById('delete')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.target;
