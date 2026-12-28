@@ -1,9 +1,43 @@
 /* Flip double-faced cards, wherever cards.html is used */
 document.addEventListener('click', (event) => {
   const button = event.target.closest('.flip');
-  if (!button) return;
-  for (const img of button.closest('.card').querySelectorAll('img')) img.hidden = !img.hidden;
+  if (button) flipCard(button.closest('.card'));
 });
+
+/* Images only load once they're shown, so get the other side ready when it's likely to be wanted */
+for (const type of ['mouseover', 'focusin']) {
+  document.addEventListener(type, (event) => {
+    if (event.target.closest?.('.flip')) hiddenSide(event.target.closest('.card')).loading = 'eager';
+  });
+}
+
+const hiddenSide = (card) => card.querySelector('img[hidden]');
+
+/* Turn a card until it's edge-on, swap the sides, then turn it the rest of the way */
+async function flipCard(card) {
+  if (card.dataset.flipping) return;
+  card.dataset.flipping = 'true';
+
+  const back = hiddenSide(card);
+  back.loading = 'eager';
+  await Promise.race([back.decode().catch(() => {}), new Promise((resolve) => setTimeout(resolve, 1000))]);
+
+  const link = card.querySelector('a');
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const turn = (from, to, easing) => link.animate(
+    [from, to].map((angle) => ({ transform: `perspective(1000px) rotateY(${angle}deg)` })),
+    { duration: still ? 0 : 180, easing, fill: 'forwards' },
+  );
+
+  const away = turn(0, 90, 'ease-in');
+  await away.finished;
+  for (const img of card.querySelectorAll('img')) img.hidden = !img.hidden;
+  const round = turn(-90, 0, 'ease-out');
+  away.cancel();
+  await round.finished;
+  round.cancel();
+  delete card.dataset.flipping;
+}
 
 /* Show warnings about a query. Misspellings with a correction get a button that calls fix with the item */
 function showWarnings(list, warnings, misspelled, fix) {
