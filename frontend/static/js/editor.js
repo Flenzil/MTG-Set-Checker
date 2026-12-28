@@ -8,11 +8,12 @@ function showMessage(text) {
   if (text) message.scrollIntoView({ block: 'nearest' });
 }
 
-/* Form, search and YAML are three views of the same deck. Switching view brings
-   the others up to date, but only after an edit, so just looking changes nothing. */
+/* Form, search and YAML are three views of the same saved deck. They can all be
+   looked at freely, but once one is edited the others are out of date until it's saved. */
+const { savedAs } = editor.dataset; // the view that suits the saved deck, if there is one
 let mode = field('mode').value;
-let staleViews = 'edited' in editor.dataset;
-let unsaved = staleViews;
+let rulesEdited = 'edited' in editor.dataset;
+let unsaved = rulesEdited;
 
 function showMode(next) {
   mode = next;
@@ -22,54 +23,104 @@ function showMode(next) {
   checkSpelling();
 }
 
-function fillViews(values) {
-  for (const box of editor.querySelectorAll('[name="colour"]')) box.checked = values.colours.includes(box.value);
-  for (const part of ['match', 'exclude']) {
-    for (const [name, text] of Object.entries(values[part])) field(`${part}-${name}`).value = text;
-  }
-  field('search').value = values.search;
-  field('yaml').value = values.yaml;
-  field('archidekt').value = values.archidekt;
-  field('simple').value = values.simple;
+const pane = (name) => editor.querySelector(`.pane[data-mode="${name}"]`);
+const isBlank = (name) => ![...pane(name).querySelectorAll('textarea, input')]
+  .some((box) => (box.type === 'checkbox' ? box.checked : box.value.trim()));
+
+/* What is lost by saving a deck that had separate rules as a search, if it's about to be */
+function lostBySearch() {
+  if (mode !== 'search' || !rulesEdited) return '';
+  if (savedAs === 'form') return "Saving a deck as a search means the form can't show it any more.";
+  if (savedAs === 'yaml') return 'Saving a deck as a search replaces its YAML rules with a single line of text.';
+  return '';
 }
 
 async function switchMode(next) {
-  const previous = mode;
-  // Submit the view being left, not the one being opened
-  field('mode').value = previous;
-  showMessage('');
+  // Stay in this view until it's certain
+  field('mode').value = mode;
 
-  if (staleViews) {
-    try {
-      const response = await fetch(editor.dataset.convert, { method: 'POST', body: new FormData(editor) });
-      const values = await response.json();
-      if (!response.ok) throw new Error(values.error);
-      fillViews(values);
-      staleViews = false;
-    } catch (error) {
-      showDialog({ title: "Can't change view yet", text: error.message });
+  if (!rulesEdited || (!savedAs && isBlank(mode))) {
+    if (next === 'form' && savedAs && savedAs !== 'form') {
+      showDialog({
+        title: "The form can't show this deck",
+        text: 'It has rules that are too detailed for the form. You can keep editing it as a search or YAML.',
+      });
       return;
     }
-  }
-  if (next === 'form' && field('simple').value === 'false') {
-    showDialog({
-      title: "The form can't show this deck",
-      text: 'It has rules that are too detailed for the form. You can keep editing it as a search or YAML.',
-    });
+    showMode(next);
     return;
   }
-  showMode(next);
+
+  if (mode === 'search' && next === 'form') {
+    if (savedAs !== 'form') {
+      showDialog({
+        title: "The form can't show a search",
+        text: 'You can keep editing it as a search, or save it and switch to YAML.',
+      });
+    } else if (await showDialog({
+      title: "The form can't show a search",
+      text: 'You can go back to the form by discarding everything you changed since the deck was last saved.',
+      confirm: 'Discard changes',
+      cancel: 'Keep editing',
+    })) {
+      unsaved = false;
+      location.href = `${editor.action}?${new URLSearchParams({ name: field('original').value })}`;
+    }
+    return;
+  }
+
+  const save = await showDialog({
+    title: 'Save before changing view?',
+    text: ['The other views show the deck as it was last saved.', lostBySearch()].filter(Boolean).join(' '),
+    confirm: 'Save and switch',
+    cancel: 'Keep editing',
+  });
+  if (save) submitEditor(next);
+}
+
+let lossAccepted = false;
+let saving = false;
+
+/* Save, then open another view, or the list of decks if there's no view */
+function submitEditor(view = '') {
+  lossAccepted = true;
+  field('view').value = view;
+  editor.requestSubmit();
+  // In case something needed filling in first
+  field('view').value = '';
+  lossAccepted = false;
 }
 
 editor.addEventListener('input', (event) => {
   if (event.target.name === 'mode') return;
   unsaved = true;
-  if (event.target.name !== 'name') staleViews = true;
+  if (event.target.closest('.pane')) rulesEdited = true;
 });
 editor.addEventListener('change', (event) => {
   if (event.target.name === 'mode') switchMode(event.target.value);
 });
-editor.addEventListener('submit', () => { unsaved = false; });
+editor.addEventListener('submit', async (event) => {
+  if (lossAccepted || !lostBySearch()) {
+    unsaved = false;
+    saving = true;
+    return;
+  }
+  event.preventDefault();
+  const save = await showDialog({
+    title: 'Save as a search?',
+    text: lostBySearch(),
+    confirm: 'Save as a search',
+    cancel: 'Keep editing',
+  });
+  if (save) submitEditor();
+});
+editor.addEventListener('formdata', (event) => {
+  // Also used for requests that need the view as it is, like adding a suggestion
+  if (!saving) return;
+  saving = false;
+  // Only looking at the search shouldn't turn the deck into one
+  if (mode === 'search' && !rulesEdited && savedAs && savedAs !== 'search') event.formData.set('mode', 'yaml');
+});
 
 // Closing or refreshing the tab can only show the browser's own warning
 window.addEventListener('beforeunload', (event) => {
@@ -292,3 +343,5 @@ document.getElementById('delete')?.addEventListener('submit', async (event) => {
 });
 
 showMode(mode);
+// Saved in order to switch to the form, but the deck turned out not to fit
+if (new URLSearchParams(location.search).get('view') === 'form' && mode !== 'form') switchMode('form');

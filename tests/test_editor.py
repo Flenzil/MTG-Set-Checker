@@ -49,11 +49,22 @@ class EditorTest(unittest.TestCase):
         self.assertIn('already a deck called Elves', response.text)
         self.assertIn('druid</textarea>', response.text)
 
-    def test_convert(self):
-        response = self.client.post('/decks/convert', data={'mode': 'form', 'colour': 'g', 'match-type': 'elf'})
-        self.assertEqual(response.json['search'], 'commander:green (type:elf)')
-        self.assertEqual(response.json['yaml'], 'commander: green\ntype: elf')
-        self.assertEqual(self.client.post('/decks/convert', data={'mode': 'yaml', 'yaml': '- a'}).status_code, 400)
+    def test_opens_in_the_chosen_view(self):
+        def view(url):
+            page = self.client.get(url).text
+            chosen = page.split(' checked>')[-2].rsplit('value="', 1)[1].split('"')[0]
+            return chosen, page.split('data-saved-as="')[1].split('"')[0]
+
+        self.assertEqual(view('/decks/edit?name=Elves'), ('form', 'form'))
+        self.assertEqual(view('/decks/edit?name=Elves&view=yaml'), ('yaml', 'form'))
+        self.assertEqual(view('/decks/edit'), ('form', ''))
+
+    def test_save_and_switch(self):
+        response = self.client.post('/decks/edit', data={
+            'name': 'Big elves', 'original': 'Elves', 'version': self.version(), 'mode': 'form', 'match-type': 'elf',
+            'view': 'yaml'})
+        self.assertEqual(response.location, '/decks/edit?name=Big+elves&view=yaml')
+        self.assertEqual(checker.load_decks(), {'Big elves': {'type': 'elf'}})
 
     def test_preview(self):
         found = {'total': 1, 'warnings': ['Bad term'], 'cards': [{'name': 'A', 'set': 'x', 'link': '', 'img': ['']}]}

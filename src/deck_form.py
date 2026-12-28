@@ -77,7 +77,6 @@ def values_from_request(form) -> dict:
         values[part] = {field: form.get(f'{part}-{field}', '') for field, _, _ in FIELDS}
     values['search'] = form.get('search', '')
     values['yaml'] = form.get('yaml', '')
-    values['simple'] = form.get('simple') != 'false'
     values['archidekt'] = form.get('archidekt', '').strip()
     return values
 
