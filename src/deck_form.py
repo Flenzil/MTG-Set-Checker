@@ -15,6 +15,7 @@ COLOURS = [('w', 'White'), ('u', 'Blue'), ('b', 'Black'), ('r', 'Red'), ('g', 'G
 FIELDS = [
     ('type', 'Card types', 'warrior'),
     ('oracle', 'Rules text', 'whenever you gain life'),
+    ('keyword', 'Keywords', 'flying'),
     ('otag', 'Scryfall tags', 'typal-warrior'),
     ('name', 'Card names', 'massacre'),
     ('mv', 'Mana value', '>=6'),

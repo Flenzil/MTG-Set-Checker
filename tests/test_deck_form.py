@@ -13,6 +13,7 @@ class DeckFormTest(unittest.TestCase):
             'commander': 'ink-treader',
             'type': 'angel',
             'oracle': ['gift', 'gains control'],
+            'keyword': ['flying', 'first strike'],
             'mv': 1,
             'exclude': {'type': ['wall', 'goblin']},
         }
