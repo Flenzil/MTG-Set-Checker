@@ -2,7 +2,7 @@ import unittest
 from unittest.mock import patch
 
 from frontend.app import app
-from src import fit, tags
+from src import all_cards, fit, tags
 from src import mtg_set_checker as checker
 
 
@@ -13,6 +13,8 @@ def card(name, types='Creature — Bear', text='', **details):
 
 class FitTest(unittest.TestCase):
     def setUp(self):
+        checker._cache.clear()
+
         def record(cards, aliases=()):
             return {'cards': cards, 'aliases': list(aliases), 'description': ''}
 
@@ -25,6 +27,18 @@ class FitTest(unittest.TestCase):
                 patcher = patch.object(tag_record, 'data', data)
                 patcher.start()
                 self.addCleanup(patcher.stop)
+
+        # Many token makers, fewer horses and one card about horses
+        patcher = patch.object(all_cards._record, 'data', [
+            card('Lord', 'Creature — Horse', oracle_ids=['Lord']),
+            *[card('Horse', 'Creature — Horse', oracle_ids=[str(i)]) for i in range(5)],
+            *[card('Maker', 'Artifact', 'Draw.', oracle_ids=['Maker']) for _ in range(20)],
+            *[card('Green horse', 'Creature — Horse', colours='g') for _ in range(50)],
+            card('Painting'),
+            *[card(str(i)) for i in range(23)],
+        ])
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def fits(self, deck, *cards):
         return [(c['name'], c['fits']) for c in fit.rank(list(cards), deck, {})]
@@ -46,10 +60,34 @@ class FitTest(unittest.TestCase):
         self.assertEqual([name for name, _ in self.fits({'mv': 2}, *cards)], ['C', 'A', 'B'])
         self.assertEqual([name for name, _ in self.fits('id:w unreadable', *cards)], ['C', 'A', 'B'])
 
+    def test_counts_in_the_decks_colours(self):
+        horse = ('term', 'type', 'horse')
+        self.assertEqual(fit._count(horse, 'w', {}), (6, 50))
+        self.assertEqual(fit._count(horse, None, {}), (56, 100))
+        self.assertGreater(fit._weight(horse, 'w', {}), fit._weight(horse, 'wg', {}))
+        self.assertEqual([fit._colours(deck) for deck in ({'commander': 'selesnya'}, 'id:c t:elf', 't:elf')], ['wg', '', None])
+
+        # Everything counts the same without the record
+        checker._cache.clear()
+        with patch.object(all_cards._record, 'data', {}):
+            self.assertEqual(fit._count(horse, 'w', {}), fit.TYPICAL)
+
+    def test_download(self):
+        def printing(name, artwork, legal='legal', layout='normal', released='2020-01-01'):
+            return {'name': name, 'layout': layout, 'released_at': released, 'legalities': {'commander': legal},
+                    'oracle_id': name, 'illustration_id': artwork, 'type_line': 'Creature', 'color_identity': ['W']}
+
+        with patch.object(all_cards, 'bulk_data', return_value=[
+            printing('A', '1'), printing('A', '2'), printing('Banned', '3', 'banned'),
+            printing('New', '4', 'not_legal', released='2999-01-01'), printing('Token', '5', layout='token', released='2999-01-01'),
+        ]):
+            cards = all_cards._download({})
+        self.assertEqual([(c['name'], c['illustration_ids'], c['colours']) for c in cards], [('A', ['1', '2'], 'w'), ('New', ['4'], 'w')])
+
     def test_rules_that_go_together(self):
-        deck = {'oracle': 'draw', 'all': [{'type': 'artifact'}, {'otag': 'token-maker'}]}
-        self.assertEqual(self.fits(deck, card('Maker', 'Artifact'), card('Lord'), card('Relic', 'Artifact', 'Draw a card.')), [
-            ('Relic', ['Rules text: “draw”']),
+        deck = {'commander': 'white', 'oracle': 'cards', 'all': [{'type': 'artifact'}, {'otag': 'token-maker'}]}
+        self.assertEqual(self.fits(deck, card('Maker', 'Artifact'), card('Lord'), card('Relic', 'Artifact', 'Draw cards.')), [
+            ('Relic', ['Rules text: “cards”']),
             ('Maker', ['Card type: artifact and Tag: token-maker']),
             ('Lord', []),
         ])

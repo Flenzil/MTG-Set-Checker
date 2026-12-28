@@ -3,16 +3,13 @@
 There are tags for what cards do and for what can be seen in their art.
 """
 import difflib
-import gzip
 import json
 import os
 import re
 import unicodedata
 
-import requests
-
 from src import mtg_set_checker as checker
-from src.record import BASE_DIR, Record
+from src.record import BASE_DIR, Record, bulk_data
 
 # Written for the card tags that Scryfall doesn't describe
 DESCRIPTIONS_FILE = os.path.join(BASE_DIR, 'tag_descriptions.json')
@@ -39,6 +36,8 @@ class TagList:
         self.unit = unit
         self.id_field = id_field
         self.descriptions_file = descriptions_file
+        self._indexed = None  # the record that _usual_names is for
+        self._usual_names = {}
         self.record = Record(filename, lambda headers: self._summarise(self._download(headers)))
         self.cards_record = Record(cards_filename, lambda headers: self._tags_by_card(self._download(headers)))
 
@@ -54,9 +53,12 @@ class TagList:
         """The usual name of a tag and its record, by any of its names."""
         name = '-'.join(tag.lower().split())  # Scryfall allows either
         tags = self.load(headers)
-        if name in tags:
-            return name, tags[name]
-        return next(((usual, tag) for usual, tag in tags.items() if name in tag['aliases']), None)
+        if name not in tags:
+            if self._indexed is not tags:
+                self._usual_names = {alias: usual for usual, tag in tags.items() for alias in tag['aliases']}
+                self._indexed = tags
+            name = self._usual_names.get(name)
+        return (name, tags[name]) if name else None
 
     def exists(self, tag: str, headers: dict) -> bool:
         """Whether any card has a tag. Ones that aren't on record are looked up, in case they're new."""
@@ -104,12 +106,7 @@ class TagList:
         return matches[0] if matches else None
 
     def _download(self, headers: dict) -> list[dict]:
-        files = checker._request(f'{checker.API}/bulk-data', headers)['data']
-        url = next(file['jsonl_download_uri'] for file in files if file['type'] == self.kind)
-        response = requests.get(url, headers=headers, timeout=60)
-        response.raise_for_status()
-        lines = gzip.decompress(response.content).decode().splitlines()
-        return [json.loads(line) for line in lines if line.strip()]
+        return list(bulk_data(self.kind, headers))
 
     def _tags_by_card(self, records: list[dict]) -> dict[str, str]:
         """The tags of each card, or artwork, separated by spaces to keep it small."""

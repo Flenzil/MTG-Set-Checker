@@ -45,7 +45,7 @@ class TagsTest(unittest.TestCase):
         ]:
             patcher.start()
             self.addCleanup(patcher.stop)
-        patcher = patch.object(tags.requests, 'get', return_value=Mock(content=gzip.compress(body)))
+        patcher = patch.object(requests, 'get', return_value=Mock(content=gzip.compress(body)))
         self.get = patcher.start()
         self.addCleanup(patcher.stop)
 

@@ -1,32 +1,26 @@
 """How well cards fit a deck, going by which of its rules they match.
 
 A deck's search finds cards that match any one of its rules. The more they
-match the better they fit, and it says more to match a rule that few cards do.
+match the better they fit, and it says more to match a rule that few cards
+in the deck's colours do.
 """
 import math
 import re
 import time
 from fractions import Fraction
 
-from src import deck_form, deck_store, keywords, search_fields, tags
+from src import all_cards, deck_form, deck_store, keywords, search_fields, tags
 from src import mtg_set_checker as checker
 from src.matching import _dashed
 
 PAGE_SIZE = 100
 SEARCH_SECONDS = 2
 
-ALL_CARDS = 35_000
-
-# Roughly how many cards match a rule. Only tags have an exact number, but it only matters whether it's broad
-TYPICAL = 500
-BROAD = {
-    'creature': 18_000, 'instant': 4_000, 'sorcery': 4_000, 'artifact': 4_500, 'enchantment': 4_500, 'legendary': 4_500,
-    'land': 1_500, 'human': 3_500, 'aura': 1_300, 'equipment': 700, 'token': 4_000, 'graveyard': 3_500, 'flying': 3_500,
-}
-BROAD_FIELDS = {'mv': 5_000, 'id': 10_000}
+# How many cards a rule is taken to match, out of how many, if they can't be counted
+TYPICAL = (500, 20_000)
 
 LABELS = {'type': 'Card type', 'oracle': 'Rules text', 'keyword': 'Keyword', 'otag': 'Tag', 'art': 'Art tag',
-          'name': 'Card name', 'mv': 'Mana value', 'id': 'Colours'}
+          'name': 'Card name', 'mv': 'Mana value', 'commander': 'Colours'}
 
 
 def get_matches(deck: dict | str, page: int, headers: dict) -> dict:
@@ -56,10 +50,10 @@ def rank(cards: list[dict], deck: dict | str, headers: dict) -> list[dict]:
 
 def explain(cards: list[dict], deck: dict | str, headers: dict) -> list[dict]:
     """The cards, each with the rules it matches as 'fits', the most telling first, and how well it does overall as 'fit'."""
-    rules = parse_rules(deck)
+    rules, colours = parse_rules(deck), _colours(deck)
     explained = []
     for card in cards:
-        found = dict(_matched(rules, card, headers)) if rules else {}  # a rule can be in more than one place
+        found = dict(_matched(rules, card, colours, headers)) if rules else {}  # a rule can be in more than one place
         fits = sorted(found, key=found.get, reverse=True)
         # Rules tend to overlap, so each extra one is worth less
         score = sum(found[rule] / place for place, rule in enumerate(fits, start=1))
@@ -82,22 +76,22 @@ def _is_constraint(node: tuple) -> bool:
     return node[0] == 'term' and node[1] in deck_form.CONSTRAINTS
 
 
-def _matched(node: tuple, card: dict, headers: dict) -> list[tuple[str, float]]:
+def _matched(node: tuple, card: dict, colours: str | None, headers: dict) -> list[tuple[str, float]]:
     """The rules that a card matches, with how much each says about it."""
     if node[0] == 'term':
-        return [(_label(node), _weight(node, headers))] if _matches(node, card, headers) else []
+        return [(_label(node), _weight(node, colours, headers))] if _matches(node, card, headers) else []
     if node[0] == 'or':
-        return [rule for part in node[1] for rule in _matched(part, card, headers)]
+        return [rule for part in node[1] for rule in _matched(part, card, colours, headers)]
     if node[0] == 'not' or _matches(node, card, headers) is False:
         return []
 
-    # Things that have to go together are one rule, that few cards match if few match any part of it
+    # Things that have to go together are one rule
     terms = [part for part in node[1] if part[0] == 'term' and _matches(part, card, headers)]
     together = [part for part in terms if not _is_constraint(part)] or terms
-    nested = [rule for part in node[1] if part[0] in ('or', 'and') for rule in _matched(part, card, headers)]
+    nested = [rule for part in node[1] if part[0] in ('or', 'and') for rule in _matched(part, card, colours, headers)]
     if not together:
         return nested
-    return [(' and '.join(_label(part) for part in together), max(_weight(part, headers) for part in together)), *nested]
+    return [(' and '.join(_label(part) for part in together), _weight(('and', together), colours, headers)), *nested]
 
 
 def _matches(node: tuple, card: dict, headers: dict) -> bool | None:
@@ -174,13 +168,26 @@ def _compare_colours(value: str, colours: str) -> bool | None:
     }[match[1]]
 
 
-def _weight(node: tuple, headers: dict) -> float:
-    _, field, value = node
-    count = BROAD_FIELDS.get(field) or BROAD.get(str(value).lower(), TYPICAL)
-    tag_list = {'otag': tags.oracle, 'art': tags.art}.get(field)
-    if tag_list and (found := tag_list.find(str(value), headers)):
-        count = found[1]['cards']
-    return max(math.log2(ALL_CARDS / count), 0.1)
+def _weight(node: tuple, colours: str | None, headers: dict) -> float:
+    count, total = _count(node, colours, headers)
+    return max(math.log2(total / max(count, 1)), 0.1)
+
+
+def _count(node: tuple, colours: str | None, headers: dict) -> tuple[int, int]:
+    """How many of the cards in some colours match part of a search, and how many cards there are."""
+    key = ('count', repr(node), colours)
+    counted = checker._cache_get(key)
+    if counted is None:
+        cards = [card for card in all_cards.load(headers) if colours is None or set(card['colours']) <= set(colours)]
+        counted = (sum(_matches(node, card, headers) is not False for card in cards), len(cards)) if cards else TYPICAL
+        checker._cache_set(key, counted)
+    return counted
+
+
+def _colours(deck: dict | str) -> str | None:
+    """The letters of a deck's colours, or None if it doesn't clearly say."""
+    names = deck_form.colours(deck)
+    return ''.join(letter for letter, name in deck_form.COLOURS if name in names and letter != 'c') if names else None
 
 
 def _label(node: tuple) -> str:

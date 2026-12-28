@@ -2,6 +2,8 @@
 
 If it can't be downloaded, an older copy is used, or nothing if there isn't one.
 """
+import gzip
+import io
 import json
 import os
 import threading
@@ -14,6 +16,20 @@ from src import mtg_set_checker as checker
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAX_AGE_SECONDS = 7 * 24 * 60 * 60
 RETRY_SECONDS = 10 * 60
+
+
+def bulk_data(kind: str, headers: dict):
+    """Everything in one of Scryfall's bulk data files, one at a time as some are large."""
+    files = checker._request(f'{checker.API}/bulk-data', headers)['data']
+    url = next((file['jsonl_download_uri'] for file in files if file['type'] == kind), None)
+    if not url:
+        raise ValueError(f'Scryfall has no {kind} file.')
+    response = requests.get(url, headers=headers, timeout=60)
+    response.raise_for_status()
+    with gzip.open(io.BytesIO(response.content), 'rt', encoding='utf-8') as lines:
+        for line in lines:
+            if line.strip():
+                yield json.loads(line)
 
 
 class Record:
