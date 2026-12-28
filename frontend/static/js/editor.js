@@ -102,6 +102,18 @@ async function switchMode(next) {
   if (save) submitEditor(next);
 }
 
+/* Link to the deck in the Archidekt box, whether that's an ID or a link */
+function linkArchidekt() {
+  const link = document.getElementById('open-archidekt');
+  const text = field('archidekt').value.trim();
+  const id = text.match(/^\d+$/)?.[0] ?? text.match(/archidekt\.com\/decks\/(\d+)/)?.[1];
+  link.hidden = !id;
+  if (id) link.href = `https://archidekt.com/decks/${id}`;
+}
+
+field('archidekt').addEventListener('input', linkArchidekt);
+linkArchidekt();
+
 let lossAccepted = false;
 let saving = false;
 
