@@ -4,6 +4,7 @@ from src import mtg_set_checker as checker
 
 RECORDS = {
     'otag': (tags.oracle, 'No cards have the tag "{}".'),
+    'art': (tags.art, 'No art has the tag "{}".'),
     'keyword': (keywords, 'There is no keyword "{}".'),
 }
 

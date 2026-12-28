@@ -339,6 +339,11 @@ def search_tags():
     return jsonify(tags.oracle.search(request.args.get('q', ''), HEADERS))
 
 
+@app.route('/art-tags/search')
+def search_art_tags():
+    return jsonify(tags.art.search(request.args.get('q', ''), HEADERS))
+
+
 @app.route('/keywords/search')
 def search_keywords():
     return jsonify(keywords.search(request.args.get('q', ''), HEADERS))

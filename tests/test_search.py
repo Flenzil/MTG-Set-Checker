@@ -50,9 +50,9 @@ class SearchTest(unittest.TestCase):
         with patch.object(checker.requests, 'get', side_effect=[
             Response(200, {'data': [card('A')]}), Response(404, {'object': 'error'}),
         ]):
-            self.assertTrue(checker.tag_exists('mill', {}))
-            self.assertFalse(checker.tag_exists('mlil', {}))
-            self.assertFalse(checker.tag_exists('mlil', {}))  # cached
+            self.assertTrue(checker.tag_exists('otag', 'mill', {}))
+            self.assertFalse(checker.tag_exists('otag', 'mlil', {}))
+            self.assertFalse(checker.tag_exists('otag', 'mlil', {}))  # cached
 
     def test_matches_from_all_sets(self):
         with patch.object(checker.requests, 'get', side_effect=[

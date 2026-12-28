@@ -364,7 +364,7 @@ async function checkSpelling() {
   }
 }
 
-const checkedBoxes = ['match-otag', 'exclude-otag', 'match-keyword', 'exclude-keyword', 'search', 'yaml'].map(field);
+const checkedBoxes = ['match-otag', 'exclude-otag', 'match-art', 'exclude-art', 'match-keyword', 'exclude-keyword', 'search', 'yaml'].map(field);
 editor.addEventListener('input', (event) => {
   const finishesLine = ['insertLineBreak', 'insertFromPaste'].includes(event.inputType);
   if (finishesLine && checkedBoxes.includes(event.target)) checkSpelling();
@@ -377,6 +377,7 @@ editor.addEventListener('change', (event) => {
 const suggestedBoxes = ['match-type', 'exclude-type', 'match-name', 'exclude-name'].map(field);
 addAutocomplete([...checkedBoxes, ...suggestedBoxes], {
   otag: editor.dataset.searchOtag,
+  art: editor.dataset.searchArt,
   keyword: editor.dataset.searchKeyword,
   type: editor.dataset.searchType,
   name: editor.dataset.searchName,

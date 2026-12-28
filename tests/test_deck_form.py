@@ -135,6 +135,8 @@ class DeckFormTest(unittest.TestCase):
 
     def test_searches_that_fit_the_form(self):
         for text, deck in [
+            ('id:g (atag:forest or t:elf) -arttag:skull',
+             {'commander': 'g', 'art': 'forest', 'type': 'elf', 'exclude': {'art': 'skull'}}),
             ('commander:green (type:elf or otag:mill) -type:wall',
              {'commander': 'green', 'type': 'elf', 'otag': 'mill', 'exclude': {'type': 'wall'}}),
             ('id:g t:elf', {'commander': 'g', 'type': 'elf'}),

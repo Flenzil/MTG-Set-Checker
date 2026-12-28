@@ -52,10 +52,13 @@ function placeTooltipBeside(element) {
 const countCards = (count) => `${count.toLocaleString()} ${count === 1 ? 'card' : 'cards'}`;
 
 /* What to say about a tag or keyword, or nothing for things that are never described. Only tags have a count */
-const aboutTag = ({ description, cards }) => (description === undefined ? [] : [
-  description || 'This has no description yet.',
-  ...(cards ? [`${countCards(cards)} in Magic.`] : []),
-]);
+function aboutTag({ description, cards, artworks }) {
+  if (artworks) { // most of these say all there is to say with their name
+    return [description, `Seen in ${artworks.toLocaleString()} ${artworks === 1 ? 'artwork' : 'artworks'}.`].filter(Boolean);
+  }
+  if (description === undefined) return [];
+  return [description || 'This has no description yet.', ...(cards ? [`${countCards(cards)} in Magic.`] : [])];
+}
 
 function addTooltip(element, lines) {
   const show = () => {

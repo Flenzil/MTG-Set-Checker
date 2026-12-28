@@ -24,7 +24,7 @@ ORDERS = {'edhrec': PLAYABLE, 'released': FILTERS}
 PREVIEW_CARDS = 20
 
 # Everything Scryfall calls the terms that we check the spelling of
-TERM_NAMES = {'otag': ('otag', 'oracletag', 'function'), 'keyword': ('keyword', 'kw')}
+TERM_NAMES = {'otag': ('otag', 'oracletag', 'function'), 'art': ('art', 'atag', 'arttag'), 'keyword': ('keyword', 'kw')}
 
 # Parts of a deck that are about it, rather than what to search for
 INFO_FIELDS = ('archidekt', 'theme')
@@ -262,9 +262,9 @@ def find_terms(deck: dict | str, field: str) -> list[str]:
     return list(dict.fromkeys(quoted or plain for quoted, plain in terms))
 
 
-def tag_exists(tag: str, headers: dict) -> bool:
+def tag_exists(field: str, tag: str, headers: dict) -> bool:
     """Whether any card has a tag. Scryfall gives no warning about unknown ones."""
-    query = f'otag:{encapsulate_string(tag)}'
+    query = f'{field}:{encapsulate_string(tag)}'
     exists = _cache_get(query)
     if exists is None:
         exists = bool(_request(f"{API}/cards/search", headers, {"q": query})['data'])

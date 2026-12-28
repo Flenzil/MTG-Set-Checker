@@ -37,7 +37,7 @@ class TagsTest(unittest.TestCase):
         body = '\n'.join(json.dumps(r) for r in RECORDS).encode()
         for patcher in [
             patch.object(tags.oracle.record, 'path', os.path.join(folder.name, 'tags.json')),
-            patch.object(tags, 'DESCRIPTIONS_FILE', os.path.join(folder.name, 'ours.json')),
+            patch.object(tags.oracle, 'descriptions_file', os.path.join(folder.name, 'ours.json')),
             patch.object(tags.oracle.record, 'data', None),
             patch.object(tags.oracle.record, 'check_after', 0.0),
             patch.object(checker, '_request', return_value={'data': [{'type': 'oracle_tags', 'jsonl_download_uri': 'x'}]}),
@@ -168,6 +168,30 @@ class TagsTest(unittest.TestCase):
         self.get.side_effect = requests.ConnectionError()
         self.assertEqual(spelling.misspelled({'otag': 'mill-slef'}, {}), [])
         checker.tag_exists.assert_not_called()
+
+    def test_art_tags(self):
+        records = [
+            record(1, "dragon's lair", aliases=['grotte de dragón']) | {'taggings': [{'illustration_id': 'a'}, {'illustration_id': 'b'}]},
+            record(2, 'mill') | {'taggings': [{'illustration_id': 'a'}]},
+        ]
+        self.get.return_value = Mock(content=gzip.compress('\n'.join(map(json.dumps, records)).encode()))
+        checker._request.return_value = {'data': [
+            {'type': 'oracle_tags', 'jsonl_download_uri': 'x'}, {'type': 'art_tags', 'jsonl_download_uri': 'art'}]}
+        with (
+            patch.object(tags.art.record, 'path', os.path.join(os.path.dirname(tags.oracle.record.path), 'art.json')),
+            patch.object(tags.art.record, 'data', None),
+            patch.object(tags.art.record, 'check_after', 0.0),
+        ):
+            client = app.test_client()
+            self.assertEqual(client.get('/art-tags/search?q=drag').json, [{'name': 'dragons-lair', 'description': '', 'artworks': 2}])
+            self.assertEqual(self.get.call_args.args[0], 'art')
+            self.assertEqual(client.get('/art-tags/search?q=dragón').json[0]['name'], 'dragons-lair')
+            self.assertEqual(tags.art.describe('mill', {}), {'description': '', 'artworks': 1})  # not the card tag's
+            for text in ['art:dragons-liar', 'atag:dragons-liar t:elf']:
+                self.assertEqual(spelling.misspelled(text, {}), [{
+                    'field': 'art', 'text': 'dragons-liar', 'suggestion': 'dragons-lair',
+                    'message': 'No art has the tag "dragons-liar". Did you mean "dragons-lair"?'}])
+            checker.tag_exists.assert_called_with('art', 'dragons-liar', {})
 
 
 if __name__ == '__main__':

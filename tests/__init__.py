@@ -6,6 +6,6 @@ from src import card_lists, config, keywords, tags
 config.CONFIG_FILE = os.devnull
 
 # Keep tests from downloading the records
-for record in (tags.oracle.record, keywords._record, card_lists._types, card_lists._names):
+for record in (tags.oracle.record, tags.art.record, keywords._record, card_lists._types, card_lists._names):
     record.data = {}
     record.check_after = float('inf')

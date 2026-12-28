@@ -1,5 +1,5 @@
 /* Suggests tags, keywords, types and card names while one is being typed in the deck editor. Used by editor.js */
-const TERM_NAMES = { otag: '(?:otag|oracletag|function)', keyword: '(?:keyword|kw)', type: '(?:type|t)', name: 'name' };
+const TERM_NAMES = { otag: '(?:otag|oracletag|function)', art: '(?:art|atag|arttag)', keyword: '(?:keyword|kw)', type: '(?:type|t)', name: 'name' };
 // There are so many card names that two letters would match thousands
 const MIN_LENGTH = { name: 3 };
 
@@ -179,13 +179,13 @@ function addAutocomplete(boxes, urls, onChoose) {
     hideTooltip();
     if (!found.length || (found.length === 1 && found[0].name === term.text)) return close();
 
-    list.replaceChildren(...found.map(({ name, description, cards, kind }, i) => {
+    list.replaceChildren(...found.map(({ name, description, cards, artworks, kind }, i) => {
       const item = document.createElement('li');
       item.id = `completion-${i}`;
       item.dataset.name = name;
       item.setAttribute('role', 'option');
       item.setAttribute('aria-selected', 'false');
-      for (const [part, text] of [['b', name], ['span', kind ?? cards?.toLocaleString()], ['p', description]]) {
+      for (const [part, text] of [['b', name], ['span', kind ?? (cards ?? artworks)?.toLocaleString()], ['p', description]]) {
         if (!text) continue;
         const element = document.createElement(part);
         element.textContent = text;

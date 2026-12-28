@@ -17,6 +17,7 @@ FIELDS = [
     ('oracle', 'Rules text', 'whenever you gain life'),
     ('keyword', 'Keywords', 'flying'),
     ('otag', 'Scryfall tags', 'typal-warrior'),
+    ('art', 'Art tags', 'dragon'),
     ('name', 'Card names', 'massacre'),
     ('mv', 'Mana value', '>=6'),
 ]

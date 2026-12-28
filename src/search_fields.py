@@ -6,7 +6,8 @@ from src import mtg_set_checker as checker
 
 # Other names that Scryfall has for some fields
 ALIASES = {
-    't': 'type', 'o': 'oracle', 'kw': 'keyword', 'oracletag': 'otag', 'function': 'otag', 'cmc': 'mv', 'manavalue': 'mv',
+    't': 'type', 'o': 'oracle', 'kw': 'keyword', 'oracletag': 'otag', 'function': 'otag', 'atag': 'art', 'arttag': 'art',
+    'cmc': 'mv', 'manavalue': 'mv',
     'id': 'commander', 'identity': 'commander', 'ci': 'commander',
 }
 
