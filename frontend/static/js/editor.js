@@ -105,8 +105,6 @@ const suggestButton = document.getElementById('suggest');
 const suggestStatus = document.getElementById('suggest-status');
 const lines = (name) => field(name).value.split('\n').map((line) => line.trim().toLowerCase()).filter(Boolean);
 
-const countCards = (count) => `${count.toLocaleString()} ${count === 1 ? 'card' : 'cards'}`;
-
 /* Whether a rule is already in the view being edited */
 function hasRule(name, value) {
   if (mode === 'yaml') return field('yaml').value.toLowerCase().split(/[^\w-]+/).includes(value);
@@ -179,12 +177,9 @@ async function suggestRules() {
     let shown = 0;
     for (const tag of found.otag.filter(isNew('otag'))) {
       if (shown === SUGGESTED_TAGS) break;
-      const { exists, description, cards } = await lookUpTag(tag.value);
-      if (exists) {
-        addSuggestion('otag', tag, [
-          description || 'Scryfall has no description of this tag.',
-          ...(cards ? [`${countCards(cards)} in Magic.`] : []),
-        ]);
+      const found = await lookUpTag(tag.value);
+      if (found.exists) {
+        addSuggestion('otag', tag, aboutTag(found));
         shown++;
       }
     }

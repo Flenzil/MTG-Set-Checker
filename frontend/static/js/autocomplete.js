@@ -67,6 +67,8 @@ function addAutocomplete(boxes, url, onChoose) {
   document.body.append(list);
 
   let box = null;
+  let found = [];
+  let pointing = false;
   let latest = 0;
   let choosing = false;
   const selected = () => list.querySelector('[aria-selected="true"]');
@@ -74,6 +76,7 @@ function addAutocomplete(boxes, url, onChoose) {
   function close() {
     latest++; // ignore any results still on their way
     list.hidden = true;
+    hideTooltip();
     box?.removeAttribute('aria-activedescendant');
   }
 
@@ -89,11 +92,17 @@ function addAutocomplete(boxes, url, onChoose) {
     list.style.left = `${Math.max(gap, Math.min(caret.left, clientWidth - width - gap))}px`;
   }
 
+  function describe(item) {
+    showTooltip(aboutTag(found[[...list.children].indexOf(item)]));
+    placeTooltipBeside(list);
+  }
+
   function select(item) {
     selected()?.setAttribute('aria-selected', 'false');
     item.setAttribute('aria-selected', 'true');
     item.scrollIntoView({ block: 'nearest' });
     box.setAttribute('aria-activedescendant', item.id);
+    describe(item);
   }
 
   function choose(item) {
@@ -116,15 +125,18 @@ function addAutocomplete(boxes, url, onChoose) {
     const current = ++latest;
     const tag = findTag(box);
     if (!tag || tag.text.trim().length < 2) return close();
-    let found;
+    let results;
     try {
       const response = await fetch(`${url}?${new URLSearchParams({ q: tag.text })}`);
       if (!response.ok) return;
-      found = await response.json();
+      results = await response.json();
     } catch {
       return; // only a convenience, so not worth interrupting for
     }
     if (current !== latest) return;
+    found = results;
+    pointing = false;
+    hideTooltip();
     if (!found.length || (found.length === 1 && found[0].name === tag.text)) return close();
 
     list.replaceChildren(...found.map(({ name, description, cards }, i) => {
@@ -179,6 +191,18 @@ function addAutocomplete(boxes, url, onChoose) {
     const item = event.target.closest('li');
     if (item) choose(item);
   });
+  const describePointed = (event) => {
+    const item = event.target.closest('li');
+    if (item) describe(item);
+  };
+  // The list can open under a mouse that's just resting there, so wait for it to move
+  list.addEventListener('mousemove', (event) => {
+    if (pointing || !(event.movementX || event.movementY)) return;
+    pointing = true;
+    describePointed(event);
+  });
+  list.addEventListener('mouseover', (event) => { if (pointing) describePointed(event); });
+  list.addEventListener('mouseleave', hideTooltip);
   const follow = (event) => { if (!list.hidden && event.target !== list) place(); };
   window.addEventListener('scroll', follow, { capture: true, passive: true });
   window.addEventListener('resize', follow);

@@ -10,23 +10,57 @@ function hideTooltip() {
   tooltip.hidden = true;
 }
 
+function showTooltip(lines) {
+  tooltip.replaceChildren(...lines.map((line) => {
+    const paragraph = document.createElement('p');
+    paragraph.textContent = line;
+    return paragraph;
+  }));
+  tooltip.hidden = false;
+}
+
+function moveTooltip(left, top) {
+  tooltip.style.left = `${left}px`;
+  tooltip.style.top = `${top}px`;
+}
+
+const TOOLTIP_GAP = 8;
+
+/* Below an element, or above it if there's no room, and never off the side */
+function placeTooltipUnder(element) {
+  const target = element.getBoundingClientRect();
+  const { width, height } = tooltip.getBoundingClientRect();
+  const { clientWidth, clientHeight } = document.documentElement;
+  const below = target.bottom + TOOLTIP_GAP;
+  moveTooltip(
+    Math.max(TOOLTIP_GAP, Math.min(target.left, clientWidth - width - TOOLTIP_GAP)),
+    below + height <= clientHeight ? below : target.top - TOOLTIP_GAP - height,
+  );
+}
+
+/* To the right of an element, or to its left, or under it if neither has room */
+function placeTooltipBeside(element) {
+  const target = element.getBoundingClientRect();
+  const { width, height } = tooltip.getBoundingClientRect();
+  const { clientWidth, clientHeight } = document.documentElement;
+  const right = target.right + TOOLTIP_GAP;
+  const left = target.left - TOOLTIP_GAP - width;
+  if (right + width > clientWidth && left < 0) return placeTooltipUnder(element);
+  moveTooltip(right + width <= clientWidth ? right : left, Math.max(0, Math.min(target.top, clientHeight - height)));
+}
+
+const countCards = (count) => `${count.toLocaleString()} ${count === 1 ? 'card' : 'cards'}`;
+
+/* What to say about a tag */
+const aboutTag = ({ description, cards }) => [
+  description || 'Scryfall has no description of this tag.',
+  ...(cards ? [`${countCards(cards)} in Magic.`] : []),
+];
+
 function addTooltip(element, lines) {
   const show = () => {
-    tooltip.replaceChildren(...lines.map((line) => {
-      const paragraph = document.createElement('p');
-      paragraph.textContent = line;
-      return paragraph;
-    }));
-    tooltip.hidden = false;
-
-    // Below the element, or above it if there's no room, and never off the side
-    const gap = 8;
-    const target = element.getBoundingClientRect();
-    const { width, height } = tooltip.getBoundingClientRect();
-    const fitsBelow = target.bottom + gap + height <= document.documentElement.clientHeight;
-    const furthestLeft = document.documentElement.clientWidth - width - gap;
-    tooltip.style.top = `${fitsBelow ? target.bottom + gap : target.top - gap - height}px`;
-    tooltip.style.left = `${Math.max(gap, Math.min(target.left, furthestLeft))}px`;
+    showTooltip(lines);
+    placeTooltipUnder(element);
   };
   element.setAttribute('aria-describedby', tooltip.id);
   element.addEventListener('mouseenter', show);
