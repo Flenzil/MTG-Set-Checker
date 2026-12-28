@@ -483,6 +483,15 @@ dialog p {
   margin: 12px 18px 16px;
 }
 
+.summary .orders {
+  margin: 0 18px 16px;
+}
+
+.summary .orders button {
+  padding: 4px 10px;
+  font-size: 0.875rem;
+}
+
 progress {
   display: block;
   width: 100%;
@@ -1002,7 +1011,7 @@ details.deck .theme-text {
   display: flex;
 }
 
-.orders a {
+.orders > * {
   padding: 8px 12px;
   border: 3px solid var(--ink);
   background: var(--paper);
@@ -1011,15 +1020,18 @@ details.deck .theme-text {
   text-decoration: none;
 }
 
-.orders a + a {
+.orders > * + * {
   margin-left: -3px;
 }
 
-.orders a:hover {
+.orders > :hover,
+.orders button:hover:not(:disabled) {
   background: var(--hover);
 }
 
-.orders a[aria-current] {
+.orders > [aria-current],
+.orders > [aria-pressed="true"],
+.orders > [aria-pressed="true"]:hover:not(:disabled) {
   background: var(--ink);
   color: var(--paper);
 }

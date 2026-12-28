@@ -20,7 +20,7 @@ FILTERS = f'not:reprint {PLAYABLE}'
 
 # Ways to order cards from all sets, and which cards to include. A reprint
 # doesn't make a card new, but is otherwise better to show than an old printing
-ORDERS = {'edhrec': PLAYABLE, 'released': FILTERS}
+ORDERS = {'edhrec': PLAYABLE, 'released': FILTERS, 'fit': PLAYABLE}
 PREVIEW_CARDS = 20
 
 # Everything Scryfall calls the terms that we check the spelling of
@@ -225,7 +225,9 @@ def get_matches(deck: dict | str, order: str, page: int, headers: dict) -> dict:
     if cached is not None:
         return cached
 
-    data = _request(f"{API}/cards/search", headers, {"order": order, "q": query, "page": page})
+    # Best fit is worked out from every page, in fit.py. Until then they're in the same order as a set's cards
+    scryfall_order = 'rarity' if order == 'fit' else order
+    data = _request(f"{API}/cards/search", headers, {"order": scryfall_order, "q": query, "page": page})
     result = {
         'cards': [_parse_card(card) for card in data['data']],
         'total': data.get('total_cards', 0),
@@ -313,6 +315,25 @@ def _parse_card(card: dict) -> dict:
         'set': card['set'],
         'link': card['scryfall_uri'],
         'img': [face['image_uris']['normal'] for face in faces if 'image_uris' in face],
+        **_rules_details(card),
+    }
+
+
+def _rules_details(card: dict) -> dict:
+    """What's needed to tell which of a deck's rules a card matches. See fit.py"""
+    faces = card.get('card_faces') or [card]
+
+    def each(field):
+        return list(dict.fromkeys(value for part in (card, *faces) if (value := part.get(field))))
+
+    return {
+        'types': each('type_line'),
+        'texts': each('oracle_text'),
+        'keywords': card.get('keywords', []),
+        'mv': next((part['cmc'] for part in (card, *faces) if 'cmc' in part), None),
+        'colours': ''.join(card.get('color_identity', [])).lower(),
+        'oracle_ids': each('oracle_id'),
+        'illustration_ids': each('illustration_id'),
     }
 
 

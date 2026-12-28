@@ -42,7 +42,13 @@
     const progress = page === 1 ? status : moreStatus;
     progress.textContent = page === 1 ? 'Searching all sets' : 'Loading more cards';
     try {
-      const { html, total, more, warnings, misspelled } = await fetchCards(`${url}?${new URLSearchParams({ name, order, page })}`, progress);
+      let data;
+      // The best fit isn't known until every card has been found
+      while (data?.html === undefined) {
+        data = await fetchCards(`${url}?${new URLSearchParams({ name, order, page })}`, progress);
+        if (data.searched) progress.textContent = `Comparing ${data.searched.toLocaleString()} of ${plural(data.total, 'card')}`;
+      }
+      const { html, total, more, warnings, misspelled } = data;
       section.querySelector('.cards').insertAdjacentHTML('beforeend', html);
       if (page === 1) {
         status.textContent = `${plural(total, 'matching card')} from all sets`;

@@ -26,7 +26,7 @@
   <div class="matches-bar">
     <p id="status" role="status">Searching all sets</p>
     <nav class="orders" aria-label="Order">
-      {% for value, label in [('edhrec', 'Most popular'), ('released', 'Newest')] %}
+      {% for value, label in [('fit', 'Best fit'), ('edhrec', 'Most popular'), ('released', 'Newest')] %}
         <a href="{{ url_for('deck_matches', name=name, order=value) }}" {% if order == value %}aria-current="true"{% endif %}>{{ label }}</a>
       {% endfor %}
     </nav>

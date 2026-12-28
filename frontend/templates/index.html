@@ -80,6 +80,11 @@
           <progress id="progress" max="{{ decks|length }}" value="0" aria-label="Decks checked"></progress>
         </div>
 
+        <div class="orders" id="orders" role="group" aria-label="Order of the cards">
+          <button type="button" value="fit" aria-pressed="true">Best fit</button>
+          <button type="button" value="rarity" aria-pressed="false">Rarity</button>
+        </div>
+
         <nav class="deck-nav" id="deck-nav" aria-label="Decks with matches"></nav>
       </div>
 

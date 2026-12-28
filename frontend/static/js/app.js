@@ -106,6 +106,7 @@ async function loadDecks() {
       const { count, html, warnings, misspelled } = await fetchDeck(section.dataset.name);
       if (count || warnings.length || misspelled.length) {
         section.querySelector('.cards').innerHTML = html;
+        sortCards(section);
         restoreCards(section);
         showWarnings(section.querySelector('.warnings'), warnings, misspelled,
           (item, button) => fixSavedSpelling(section.dataset.name, item, button));
@@ -139,6 +140,18 @@ async function loadDecks() {
   }
 }
 
+/* The order of the cards, which is remembered */
+let order = localStorage.getItem('order') === 'rarity' ? 'rarity' : 'fit';
+
+function sortCards(section) {
+  const cards = [...section.querySelectorAll('.card')];
+  section.querySelector('.cards').append(...cards.sort((a, b) => a.dataset[order] - b.dataset[order]));
+}
+
+function showOrder() {
+  for (const button of $('orders').children) button.setAttribute('aria-pressed', button.value === order);
+}
+
 function updateCardList(section) {
   showCardList(section, selectedCards(section).map((input) => input.value));
 }
@@ -163,6 +176,15 @@ function markCurrentDeck() {
 }
 
 if (results) {
+  showOrder();
+  $('orders').addEventListener('click', (event) => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    order = button.value;
+    localStorage.setItem('order', order);
+    showOrder();
+    for (const section of results.querySelectorAll('.deck')) if (section.querySelector('.card')) sortCards(section);
+  });
   for (const list of [$('deck-nav'), $('jump-list')]) {
     list.addEventListener('click', (event) => {
       const link = event.target.closest('a');

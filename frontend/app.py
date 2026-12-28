@@ -3,7 +3,7 @@ import os
 import re
 from urllib.parse import urlsplit
 
-from src import archidekt, assistant, card_lists, config, deck_form, deck_store, keywords, spelling, suggestions, tags
+from src import archidekt, assistant, card_lists, config, deck_form, deck_store, fit, keywords, spelling, suggestions, tags
 from src import mtg_set_checker as checker
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -70,6 +70,9 @@ def deck():
         return jsonify(error='Unknown deck or no sets selected.'), 400
 
     result = checker.get_deck_cards(decks[name], codes, HEADERS)
+    # They come in order of rarity, which the page can go back to
+    cards = [card | {'rarity_order': i} for i, card in enumerate(result['cards'])]
+    result = result | {'cards': fit.rank(cards, decks[name], HEADERS)}
     return jsonify(count=len(result['cards']), **render_cards(decks[name], result))
 
 
@@ -128,7 +131,13 @@ def match_cards():
     if name not in decks or order not in checker.ORDERS or page < 1:
         return jsonify(error='Unknown deck or order.'), 400
 
-    result = checker.get_matches(decks[name], order, page, HEADERS)
+    if order == 'fit':
+        result = fit.get_matches(decks[name], page, HEADERS)
+        if 'searched' in result:
+            return jsonify(result)
+    else:
+        result = checker.get_matches(decks[name], order, page, HEADERS)
+        result = result | {'cards': fit.explain(result['cards'], decks[name], HEADERS)}
     return jsonify(total=result['total'], more=result['more'], **render_cards(decks[name], result))
 
 

@@ -23,8 +23,11 @@ pip install -r requirements.txt
 
 Searches are spaced out to respect [Scryfall's rate limits](https://scryfall.com/docs/api/rate-limits), so the first check of a set takes about half a second per deck. Results are then cached for an hour.
 
+## Best fit
+A card only has to match one of a deck's rules to be found. "Best fit" puts the ones that match the most rules first, counting rules that few cards match for more. It's how well a card fits the deck, not how strong it is. Which tags each card has is downloaded from Scryfall once a week, which takes a few seconds.
+
 ## All sets
-"All matches" next to a deck on the Decks page shows every card from any set that suits it, which is handy for a new deck. The most popular cards in Commander come first, or you can switch to the newest. More cards load as you scroll. Selected cards are kept until you close the tab.
+"All matches" next to a deck on the Decks page shows every card from any set that suits it, which is handy for a new deck. The most popular cards in Commander come first, or you can switch to the best fit or the newest. Best fit has to find every card before it can show any, so it takes longer for decks with thousands of them. More cards load as you scroll. Selected cards are kept until you close the tab.
 
 ## Themes
 A deck can have a theme: a line about what it's going for, such as "Sea monsters rising from the deep". You can edit it in the deck editor, or where it's shown on the results pages. It's saved as `theme` in the deck file and doesn't change what is searched for.

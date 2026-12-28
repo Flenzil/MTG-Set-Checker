@@ -1,5 +1,5 @@
 {% for card in cards %}
-  <li class="card" data-key="{{ card.name|card_key }}">
+  <li class="card" data-key="{{ card.name|card_key }}" {% if card.fits %}data-fits="{{ card.fits|tojson|forceescape }}"{% endif %} {% if card.rarity_order is defined %}data-rarity="{{ card.rarity_order }}" data-fit="{{ loop.index }}"{% endif %}>
     <a href="{{ card.link }}" target="_blank" rel="noopener">
       {% for img in card.img %}
         <img src="{{ img }}" alt="{{ card.name }}{% if loop.index > 1 %} (back){% endif %}" width="488" height="680" loading="lazy" {% if not loop.first %}hidden{% endif %}>

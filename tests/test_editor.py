@@ -93,7 +93,8 @@ class EditorTest(unittest.TestCase):
         self.assertRegex(page, r'aria-current="true">Newest')
         self.assertEqual(self.client.get('/decks/matches?name=Gone').location, '/decks')
 
-        found = {'total': 9, 'more': True, 'warnings': [], 'cards': [{'name': 'A', 'set': 'x', 'link': '', 'img': ['']}]}
+        found = {'total': 9, 'more': True, 'warnings': [], 'cards': [
+            {'name': 'A', 'set': 'x', 'link': '', 'img': [''], 'types': ['Creature — Elf'], 'texts': []}]}
         with patch.object(checker, 'get_matches', return_value=found) as matches:
             results = self.client.get('/decks/matches/cards?name=Elves&order=edhrec&page=2').json
         self.assertEqual(matches.call_args.args[1:3], ('edhrec', 2))
