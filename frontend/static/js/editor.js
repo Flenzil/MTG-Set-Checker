@@ -47,9 +47,8 @@ async function lostBySearch() {
     return ''; // saving will report it
   }
   if (!problem) return '';
-  return savedAs === 'form'
-    ? `The form won't be able to show this deck any more. ${problem.text}`
-    : 'Saving this deck as a search replaces its YAML rules with a single line of text.';
+  if (savedAs === 'form') return `The form won't be able to show this deck any more. ${problem.text}`;
+  return problem.keeps_yaml ? '' : 'Saving this deck as a search replaces its YAML rules with a single line of text.';
 }
 
 async function switchMode(next) {
@@ -133,9 +132,9 @@ editor.addEventListener('submit', async (event) => {
   event.preventDefault();
   const lost = await lostBySearch();
   const save = !lost || await showDialog({
-    title: 'Save as a search?',
+    title: 'Save this deck?',
     text: lost,
-    confirm: 'Save as a search',
+    confirm: 'Save anyway',
     cancel: 'Keep editing',
   });
   if (save) submitEditor();
@@ -144,8 +143,10 @@ editor.addEventListener('formdata', (event) => {
   // Also used for requests that need the view as it is, like adding a suggestion
   if (!saving) return;
   saving = false;
-  // Only looking at the search shouldn't turn the deck into one
-  if (mode === 'search' && !rulesEdited && savedAs && savedAs !== 'search') event.formData.set('mode', 'yaml');
+  // Only looking at a view shouldn't change how the deck is written
+  if (rulesEdited || !savedAs) return;
+  if (savedAs === 'search') event.formData.set('mode', 'search');
+  else if (mode === 'search') event.formData.set('mode', 'yaml');
 });
 
 // Closing or refreshing the tab can only show the browser's own warning

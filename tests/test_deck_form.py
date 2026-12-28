@@ -113,7 +113,7 @@ class DeckFormTest(unittest.TestCase):
                 self.assertEqual(deck_form.deck_from_search(text), deck)
                 self.assertIsNone(deck_form.form_problem(text))
         for text in [
-            '', 'elf', 'id:g t:elf or t:druid', 't:elf o:draw', 'id:g (t:elf o:draw)', '(t:elf or -t:druid)', 't=elf',
+            '', 'elf', 'id:g t:elf or t:druid', 't:elf o:draw', 'id:g (t:elf o:draw)', '(t:elf or -t:druid)',
             '(t:elf or produces:g)', 'id:g id:u', 'commander:>=red', '-(t:elf t:druid)', '(t:elf', 'o:"{t}"', 't:elf or or t:x',
             '(id:g or t:elf)',
         ]:
@@ -138,7 +138,10 @@ class DeckFormTest(unittest.TestCase):
     def test_keep_fields(self):
         search = {'archidekt': 1, 'search': 'id:g t:elf'}
         self.assertEqual(deck_form.keep_fields(search, {'type': 'elf'}), {'archidekt': 1, 'commander': 'g', 'type': 'elf'})
-        self.assertEqual(deck_form.keep_fields('id:g t:elf o:x', {'type': 'elf'}), 'id:g t:elf o:x')
+        self.assertEqual(deck_form.keep_fields('id:g elf', {'type': 'elf'}), 'id:g elf')
+        self.assertEqual(
+            deck_form.keep_fields('id:g t:elf o:x', {'type': 'elf'}),
+            {'commander': 'g', 'all': [{'type': 'elf'}, {'oracle': 'x'}]})
         for previous in ['t:elf', None, {'archidekt': 1, 'search': 't:elf'}]:
             self.assertEqual(deck_form.keep_fields(search, previous), search)
 
