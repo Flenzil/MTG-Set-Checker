@@ -918,6 +918,12 @@ main:has(.corner) {
   overflow-wrap: anywhere;
 }
 
+/* As wide as the deck's cards on the sets page */
+details.deck .theme-text {
+  flex: 1 1 280px;
+  max-width: none;
+}
+
 .deck-list .theme-text {
   margin: 8px 0;
   padding-left: 10px;
