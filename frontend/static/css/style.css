@@ -5,7 +5,7 @@
   --hover: #eee;
   --border: 3px dashed var(--ink);
   --gap: 24px;
-  --header-height: 74px;
+  --header-height: 74px; /* results.js keeps this right if the header wraps */
 
   /* Colours */
   --page: #faf8f3;
@@ -74,7 +74,7 @@ h2 {
   position: sticky;
   top: 0;
   z-index: 2;
-  min-height: var(--header-height);
+  min-height: 74px;
   background: var(--page);
   display: flex;
   flex-wrap: wrap;
@@ -574,6 +574,33 @@ progress::-moz-progress-bar {
 
 .deck[open] summary::before {
   content: "-";
+}
+
+/* A deck's name stays in view while scrolling through its cards */
+.deck summary,
+.deck .page-title {
+  position: sticky;
+  top: var(--header-height);
+  z-index: 1;
+  background: var(--page);
+}
+
+.deck .page-title {
+  margin-bottom: 10px;
+  padding: 10px 0;
+}
+
+/* Only once there are cards behind it. See results.js */
+.is-stuck::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  border-bottom: var(--border);
+}
+
+/* Keep the cards clear of it when moving through them with the keyboard */
+.card :is(a, input, button) {
+  scroll-margin-top: 70px;
 }
 
 .colour-strip {
@@ -1596,6 +1623,12 @@ button.delete:hover:not(:disabled) {
 
   h1 {
     font-size: 1.6rem;
+  }
+
+  /* Leaves more room for the cards */
+  .deck .page-title .button {
+    padding: 4px 10px;
+    font-size: 0.875rem;
   }
 
   .section-note {

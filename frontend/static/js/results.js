@@ -73,10 +73,40 @@ document.addEventListener('click', (event) => {
   if (button) copyCardList(button.closest('.deck'));
 });
 
+/* A deck's name sticks below the header while its cards are scrolled past */
+{
+  const header = document.querySelector('.site-header');
+  const names = [...document.querySelectorAll('.deck > summary, .deck > .page-title')];
+
+  function markStuck() {
+    const top = header.getBoundingClientRect().bottom;
+    for (const name of names) {
+      const deck = name.parentElement;
+      const start = deck.getBoundingClientRect().top + parseFloat(getComputedStyle(deck).paddingTop);
+      name.classList.toggle('is-stuck', deck.open !== false && start < top - 1);
+    }
+  }
+
+  window.addEventListener('scroll', markStuck, { passive: true });
+  // The header can wrap, and decks appear and grow as they load
+  const observer = new ResizeObserver(() => {
+    document.documentElement.style.setProperty('--header-height', `${header.getBoundingClientRect().height}px`);
+    markStuck();
+  });
+  for (const element of [header, ...names.map((name) => name.parentElement)]) observer.observe(element);
+
+  for (const deck of document.querySelectorAll('details.deck')) {
+    deck.addEventListener('toggle', () => {
+      // Closing a deck from part way down would otherwise leave the page somewhere past it
+      if (!deck.open && deck.getBoundingClientRect().top < header.offsetHeight) deck.scrollIntoView();
+    });
+  }
+}
+
 /* Offer a way back up once the top of the results is out of view */
 {
   const button = document.getElementById('to-top');
-  const heading = document.querySelector('.summary, .page-title');
+  const heading = document.querySelector('.summary, .matches-bar');
   const header = document.querySelector('.site-header');
   const lists = [...document.querySelectorAll('.card-list')];
 
