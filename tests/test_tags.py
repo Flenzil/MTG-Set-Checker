@@ -36,10 +36,10 @@ class TagsTest(unittest.TestCase):
             json.dump({'mill': 'Ours.', 'mill-opponent': 'Not needed.'}, f)
         body = '\n'.join(json.dumps(r) for r in RECORDS).encode()
         for patcher in [
-            patch.object(tags, 'TAGS_FILE', os.path.join(folder.name, 'tags.json')),
+            patch.object(tags._record, 'path', os.path.join(folder.name, 'tags.json')),
             patch.object(tags, 'DESCRIPTIONS_FILE', os.path.join(folder.name, 'ours.json')),
-            patch.object(tags, '_tags', None),
-            patch.object(tags, '_check_after', 0.0),
+            patch.object(tags._record, 'data', None),
+            patch.object(tags._record, 'check_after', 0.0),
             patch.object(checker, '_request', return_value={'data': [{'type': 'oracle_tags', 'jsonl_download_uri': 'x'}]}),
             patch.object(checker, 'tag_exists', return_value=False),
         ]:
@@ -50,7 +50,7 @@ class TagsTest(unittest.TestCase):
         self.addCleanup(patcher.stop)
 
     def forget(self):
-        tags._tags = None
+        tags._record.data = None
 
     def test_record(self):
         self.assertEqual({name: tag['cards'] for name, tag in tags.load({}).items()}, {
@@ -68,7 +68,7 @@ class TagsTest(unittest.TestCase):
         tags.load({})
         self.assertEqual(self.get.call_count, 1)
 
-        os.utime(tags.TAGS_FILE, (0, 0))
+        os.utime(tags._record.path, (0, 0))
         self.forget()
         tags.load({})
         self.assertEqual(self.get.call_count, 2)
@@ -82,7 +82,7 @@ class TagsTest(unittest.TestCase):
         self.get.side_effect = None
         self.forget()
         tags.load({})
-        os.utime(tags.TAGS_FILE, (0, 0))
+        os.utime(tags._record.path, (0, 0))
         self.get.side_effect = requests.ConnectionError()
         self.forget()
         self.assertIn('mill', tags.load({}))
@@ -148,7 +148,7 @@ class TagsTest(unittest.TestCase):
             self.assertEqual(client.get('/decks').status_code, 200)
 
     def test_fix_tag(self):
-        path = os.path.join(os.path.dirname(tags.TAGS_FILE), 'decks.yaml')
+        path = os.path.join(os.path.dirname(tags._record.path), 'decks.yaml')
         before = 'mill-slef deck:\n  # mine\n  otag:   [mill, mill-slef]\n\nOther: otag:mill-slef otag:mill-slef-x\n'
         with open(path, 'w') as f:
             f.write(before)

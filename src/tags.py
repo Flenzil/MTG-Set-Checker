@@ -1,31 +1,17 @@
-"""A record of every card tag on Scryfall, from its official bulk data.
-
-It's downloaded when first needed and then once a week. If it can't be
-downloaded, an older copy is used, or an empty record if there isn't one.
-"""
+"""A record of every card tag on Scryfall, from its official bulk data."""
 import difflib
 import gzip
 import json
 import os
 import re
-import threading
-import time
 
 import requests
 
 from src import mtg_set_checker as checker
+from src.record import BASE_DIR, Record
 
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TAGS_FILE = os.path.join(BASE_DIR, 'scryfall_tags.json')
 # Written for the tags that Scryfall doesn't describe
 DESCRIPTIONS_FILE = os.path.join(BASE_DIR, 'tag_descriptions.json')
-MAX_AGE_SECONDS = 7 * 24 * 60 * 60
-RETRY_SECONDS = 10 * 60
-
-_lock = threading.Lock()
-_tags = None
-_check_after = 0.0
-
 
 def slug(tag: str) -> str:
     """Write a tag's name the way searches do: 'gains +1/+1 counters' is 'gains-pp-counters'."""
@@ -35,24 +21,7 @@ def slug(tag: str) -> str:
 
 def load(headers: dict) -> dict[str, dict]:
     """Every tag that any card has, by name. Each has a description, other names and a card count."""
-    global _tags, _check_after
-
-    with _lock:
-        if _tags is not None and time.time() < _check_after:
-            return _tags
-
-        saved, age = _read()
-        if saved is not None and age < MAX_AGE_SECONDS:
-            _tags, _check_after = saved, time.time() + MAX_AGE_SECONDS - age
-            return _tags
-        try:
-            _tags = _download(headers)
-            _write(_tags)
-            _check_after = time.time() + MAX_AGE_SECONDS
-        except (checker.ScryfallError, requests.RequestException, OSError, ValueError, KeyError, StopIteration):
-            _tags = saved or {}
-            _check_after = time.time() + RETRY_SECONDS
-        return _tags
+    return _record.load(headers)
 
 
 def exists(tag: str, headers: dict) -> bool:
@@ -164,15 +133,4 @@ def _summarise(records: list[dict]) -> dict[str, dict]:
     return tags
 
 
-def _read() -> tuple[dict | None, float]:
-    try:
-        with open(TAGS_FILE, encoding='utf-8') as f:
-            return json.load(f), time.time() - os.path.getmtime(TAGS_FILE)
-    except (FileNotFoundError, ValueError):
-        return None, 0
-
-
-def _write(tags: dict) -> None:
-    with open(TAGS_FILE + '.new', 'w', encoding='utf-8') as f:
-        json.dump(tags, f, ensure_ascii=False, indent=1)
-    os.replace(TAGS_FILE + '.new', TAGS_FILE)
+_record = Record('scryfall_tags.json', _download)
