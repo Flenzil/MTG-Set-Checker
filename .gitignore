@@ -6,6 +6,8 @@ deck_queries.yaml
 archidekt_cache.json
 scryfall_tags.json
 scryfall_art_tags.json
+scryfall_card_tags.json
+scryfall_artwork_tags.json
 scryfall_keywords.json
 scryfall_types.json
 scryfall_names.json

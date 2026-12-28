@@ -61,6 +61,17 @@ class TagsTest(unittest.TestCase):
         self.assertEqual(tags.oracle.closest('mill slef', {}), 'mill-self')
         self.assertEqual(tags.oracle.closest('gains +1/+1 counters', {}), 'gains-pp-counters')
 
+    def test_tags_of_a_card(self):
+        with (
+            patch.object(tags.oracle.cards_record, 'path', tags.oracle.record.path + '.cards'),
+            patch.object(tags.oracle.cards_record, 'data', None),
+            patch.object(tags.oracle.cards_record, 'check_after', 0.0),
+        ):
+            self.assertEqual(tags.oracle.tags_of('a', {}), {'mill', 'mill-self', 'gains-pp-counters'})
+            self.assertEqual(tags.oracle.tags_of('c', {}), {'mill', 'mill-opponent'})
+            self.assertEqual(tags.oracle.tags_of('d', {}), set())
+        self.assertEqual(tags.oracle.find('gets bigger', {})[0], 'gains-pp-counters')
+
     def test_downloaded_once_a_week(self):
         tags.oracle.load({})
         tags.oracle.load({})
