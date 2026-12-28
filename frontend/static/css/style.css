@@ -669,7 +669,20 @@ progress::-moz-progress-bar {
   text-decoration: none;
 }
 
-.deck-link:hover {
+/* The link covers the whole row, apart from the buttons on top of it */
+.deck-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.deck-row .button,
+.deck-row .warnings {
+  position: relative;
+  z-index: 1;
+}
+
+.deck-row:has(.deck-link:hover) {
   background: var(--hover);
 }
 
