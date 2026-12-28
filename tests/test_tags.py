@@ -22,7 +22,7 @@ def record(id, label, cards=(), children=(), aliases=()):
 RECORDS = [
     record(1, 'mill', children=[2, 3]),
     record(2, 'mill-self', cards='ab'),
-    record(3, 'mill-opponent', cards='bc'),
+    record(3, 'mill-opponent', cards='bc') | {'description': 'From Scryfall.'},
     record(4, 'gains +1/+1 counters', cards='a', aliases=['gets bigger']),
     record(5, 'unused'),
 ]
@@ -32,9 +32,12 @@ class TagsTest(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
+        with open(os.path.join(folder.name, 'ours.json'), 'w') as f:
+            json.dump({'mill': 'Ours.', 'mill-opponent': 'Not needed.'}, f)
         body = '\n'.join(json.dumps(r) for r in RECORDS).encode()
         for patcher in [
             patch.object(tags, 'TAGS_FILE', os.path.join(folder.name, 'tags.json')),
+            patch.object(tags, 'DESCRIPTIONS_FILE', os.path.join(folder.name, 'ours.json')),
             patch.object(tags, '_tags', None),
             patch.object(tags, '_check_after', 0.0),
             patch.object(checker, '_request', return_value={'data': [{'type': 'oracle_tags', 'jsonl_download_uri': 'x'}]}),
@@ -90,6 +93,11 @@ class TagsTest(unittest.TestCase):
         self.assertEqual(client.get('/tags?name=mill-slef').json, {'exists': False})
         checker.tag_exists.return_value = True  # added since the last download
         self.assertEqual(client.get('/tags?name=vehicle').json, {'exists': True})
+
+    def test_missing_descriptions_are_filled_in(self):
+        self.assertEqual(tags.describe('mill', {})['description'], 'Ours.')
+        self.assertEqual(tags.describe('mill-opponent', {})['description'], 'From Scryfall.')
+        self.assertEqual(tags.describe('mill-self', {})['description'], '')
 
     def test_describe(self):
         tags.load({})['mill']['description'] = 'See *also* [self mill](https://example.com/a).'

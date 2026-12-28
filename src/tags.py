@@ -15,7 +15,10 @@ import requests
 
 from src import mtg_set_checker as checker
 
-TAGS_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'scryfall_tags.json')
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TAGS_FILE = os.path.join(BASE_DIR, 'scryfall_tags.json')
+# Written for the tags that Scryfall doesn't describe
+DESCRIPTIONS_FILE = os.path.join(BASE_DIR, 'tag_descriptions.json')
 MAX_AGE_SECONDS = 7 * 24 * 60 * 60
 RETRY_SECONDS = 10 * 60
 
@@ -130,6 +133,10 @@ def _summarise(records: list[dict]) -> dict[str, dict]:
                 'aliases': sorted({record['slug'], *map(slug, record['aliases'])} - {name}),
                 'cards': count,
             }
+    with open(DESCRIPTIONS_FILE, encoding='utf-8') as f:
+        ours = json.load(f)
+    for name, tag in tags.items():
+        tag['description'] = tag['description'] or ours.get(name, '')
     return tags
 
 
