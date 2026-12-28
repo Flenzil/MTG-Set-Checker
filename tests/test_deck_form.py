@@ -128,6 +128,13 @@ class DeckFormTest(unittest.TestCase):
         ]:
             self.assertEqual(deck_form.form_problem(text)['fixed'], fixed)
 
+    def test_syntax_errors_are_explained(self):
+        for text, problem in [
+            ('id:w (t:elf or (t:x)', 'never closed'), ('t:elf)', 'without a ('), ('o:"a b', 'never closed'),
+            ('t:elf o:x', 'too detailed'),
+        ]:
+            self.assertIn(problem, deck_form.form_problem(text)['text'])
+
     def test_keep_fields(self):
         search = {'archidekt': 1, 'search': 'id:g t:elf'}
         self.assertEqual(deck_form.keep_fields(search, {'type': 'elf'}), {'archidekt': 1, 'commander': 'g', 'type': 'elf'})
@@ -145,7 +152,15 @@ class DeckFormTest(unittest.TestCase):
         self.assertEqual(deck_form.colours({'commander': 'c'}), ['Colourless'])
         self.assertEqual(deck_form.colours('commander:red t:elf'), ['Red'])
         self.assertEqual(deck_form.colours({'archidekt': 1, 'search': 'id:u t:elf'}), ['Blue'])
-        for deck in ['commander:red t:elf or t:druid', {'type': 'elf'}, {'commander': '>=red'}, ['elf']]:
+        for deck, names in [
+            ('commander:red (t:elf o:x) produces:r', ['Red']),
+            ('commander:green (t:elf) or t:druid', ['Green']),
+            ('commander:white (t:horse or (t:pegasus)', ['White']),
+            ({'commander': 'simic', 'all': [{'id>': 'g'}, {'type': 'elf'}]}, ['Blue', 'Green']),
+            ({'all': [{'type': 'elf'}, {'mv': 1}], 'prepend': 'id<=g'}, ['Green']),
+        ]:
+            self.assertEqual(deck_form.colours(deck), names)
+        for deck in ['id:r t:elf or id:g t:druid', '(id:g or t:elf)', {'type': 'elf'}, {'commander': '>=red'}, ['elf']]:
             self.assertEqual(deck_form.colours(deck), [])
 
 

@@ -59,6 +59,13 @@ class EditorTest(unittest.TestCase):
         self.assertEqual(view('/decks/edit?name=Elves&view=yaml'), ('yaml', 'form'))
         self.assertEqual(view('/decks/edit'), ('form', ''))
 
+    def test_syntax_errors_are_not_saved(self):
+        for data in [{'mode': 'search', 'search': 't:cat (o:draw'}, {'mode': 'yaml', 'yaml': 'append: o:"draw'}]:
+            response = self.client.post('/decks/edit', data={'name': 'Cats', **data})
+            self.assertEqual(response.status_code, 400)
+            self.assertIn('never closed', response.text)
+        self.assertEqual(list(checker.load_decks()), ['Elves'])
+
     def test_save_and_switch(self):
         response = self.client.post('/decks/edit', data={
             'name': 'Big elves', 'original': 'Elves', 'version': self.version(), 'mode': 'form', 'match-type': 'elf',

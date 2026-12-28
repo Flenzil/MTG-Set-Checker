@@ -58,10 +58,10 @@ async function switchMode(next) {
   const keepEditing = 'You can keep editing it as a search or YAML.';
 
   if (!rulesEdited || (!savedAs && isBlank(mode))) {
-    if (next === 'form' && !('fitsForm' in editor.dataset)) {
+    if (next === 'form' && editor.dataset.savedProblem) {
       showDialog({
         title: "The form can't show this deck",
-        text: `It has rules that are too detailed for the form. ${keepEditing}`,
+        text: `${editor.dataset.savedProblem} ${keepEditing}`,
       });
       return;
     }
@@ -69,14 +69,14 @@ async function switchMode(next) {
     return;
   }
 
+  let problem;
+  try {
+    problem = await findFormProblem();
+  } catch (error) {
+    showDialog({ title: "Can't change view yet", text: error.message });
+    return;
+  }
   if (next === 'form') {
-    let problem;
-    try {
-      problem = await findFormProblem();
-    } catch (error) {
-      showDialog({ title: "Can't change view yet", text: error.message });
-      return;
-    }
     if (problem?.fixed) {
       const fix = await showDialog({
         title: "The form can't show this deck",

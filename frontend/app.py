@@ -335,7 +335,7 @@ def archidekt_id(deck):
 
 def render_editor(values, name='', original=None, version=None, error=None):
     saved = checker.load_decks().get(original)
-    saved = deck_form.values_from_deck(saved) if saved else {'mode': '', 'simple': True}
+    problem = deck_form.form_problem(saved) if saved else None
     return render_template(
         'edit_deck.html',
         values=values,
@@ -343,7 +343,8 @@ def render_editor(values, name='', original=None, version=None, error=None):
         original=original,
         version=version,
         error=error,
-        saved=saved,
+        saved_as=deck_form.values_from_deck(saved)['mode'] if saved else '',
+        saved_problem=problem['text'] if problem else '',
         colours=deck_form.COLOURS,
         fields=deck_form.FIELDS,
     )

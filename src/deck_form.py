@@ -139,6 +139,10 @@ def keep_fields(deck, previous):
 def form_problem(deck) -> dict | None:
     """Why the form can't show a deck, or None if it can. Includes a corrected search if there's a likely one."""
     _, rules = _split_archidekt(deck)
+    try:
+        deck_store.check(rules)
+    except deck_store.DeckError as e:
+        return {'text': str(e), 'fixed': None}
     if (deck_from_search(rules) is not None) if isinstance(rules, str) else _is_simple(rules):
         return None
     fixed = _bracketed(rules) if isinstance(rules, str) else None
@@ -153,7 +157,7 @@ def form_problem(deck) -> dict | None:
 def _bracketed(text: str) -> str | None:
     """A search with an 'or' outside brackets, changed so that its constraints apply to every alternative."""
     try:
-        terms = _search_terms(text)
+        terms = deck_store.search_terms(text)
     except deck_store.DeckError:
         return None
     if not any(term.lower() == 'or' for term in terms):
@@ -176,7 +180,7 @@ def deck_from_search(text: str) -> dict | None:
     'commander:green (type:elf or otag:mill) -type:wall'.
     """
     try:
-        terms = [term for term in _search_terms(text) if term.lower() != 'and']
+        terms = [term for term in deck_store.search_terms(text) if term.lower() != 'and']
         if any(term.lower() == 'or' for term in terms):
             # Fine if there's nothing else, as each side is then an alternative
             colours, wanted, unwanted = [], [_alternatives(f'({text})')], []
@@ -207,7 +211,7 @@ def deck_from_search(text: str) -> dict | None:
 def _alternatives(term: str) -> list[tuple]:
     """The fields and values in 'type:elf' or '(type:elf or otag:mill)'. ValueError if it's anything more."""
     if term.startswith('('):
-        inner = _search_terms(term[1:-1].strip())
+        inner = deck_store.search_terms(term[1:-1].strip())
         if len(inner) % 2 == 0 or any(word.lower() != 'or' for word in inner[1::2]):
             raise ValueError(term)
         return [rule for part in inner[::2] for rule in _alternatives(part)]
@@ -241,7 +245,7 @@ def add_to_search(text: str, field: str, value: str) -> str:
     exclusions apply to it too: 'id:g t:elf' becomes 'id:g (t:elf or otag:mill)'.
     """
     rule = f'{field}:{checker.encapsulate_string(value)}'
-    terms = _search_terms(text)
+    terms = deck_store.search_terms(text)
     if any(term.lower() == 'or' for term in terms):
         # Each side of an 'or' has its own constraints, so keep the ones they share
         sides = [[]]
@@ -260,7 +264,7 @@ def add_to_search(text: str, field: str, value: str) -> str:
 
     if len(wanted) == 1 and wanted[0].startswith('('):
         inside = wanted[0][1:-1].strip()
-        inner = _search_terms(inside)
+        inner = deck_store.search_terms(inside)
         if rule in inner:
             return text
         is_list = len(inner) == 1 or any(term.lower() == 'or' for term in inner)
@@ -272,28 +276,6 @@ def add_to_search(text: str, field: str, value: str) -> str:
     at = terms.index(wanted[0])
     rest = [term for term in terms[at:] if _is_constraint(term)]
     return ' '.join([*terms[:at], group, *rest])
-
-
-def _search_terms(text: str) -> list[str]:
-    """Split a search at its spaces, keeping quotes, regular expressions and brackets whole."""
-    terms, start, depth, i = [], 0, 0, 0
-    while i < len(text):
-        whole = re.compile(r'"[^"]*"|(?<=[:=])/(?:\\.|[^/\\])+/(?=[\s)]|$)').match(text, i)
-        if whole:
-            i = whole.end()
-            continue
-        if text[i] == '"':
-            raise deck_store.DeckError('A quote in the search is never closed.')
-        depth += {'(': 1, ')': -1}.get(text[i], 0)
-        if depth < 0:
-            break
-        if text[i].isspace() and not depth:
-            terms.append(text[start:i])
-            start = i + 1
-        i += 1
-    if depth:
-        raise deck_store.DeckError("The brackets in the search don't match up.")
-    return [term for term in [*terms, text[start:]] if term]
 
 
 def _is_constraint(term: str) -> bool:
@@ -320,11 +302,16 @@ def parse_archidekt(text: str) -> int:
 
 def colours(deck) -> list[str]:
     """The names of a deck's colours, or nothing if it doesn't clearly say."""
-    if isinstance(deck, dict) and 'search' in deck:
-        deck = deck['search']
-    if isinstance(deck, str):
-        deck = deck_from_search(deck)
-    letters = _colour_letters(deck.get('commander', '')) if isinstance(deck, dict) else None
+    if not isinstance(deck, (dict, str)):
+        return []
+    query = checker.get_query(deck)
+    try:
+        terms = deck_store.search_terms(query)
+    except deck_store.DeckError:
+        terms = query.split()
+    names = '|'.join(['commander', *(alias for alias, field in FIELD_ALIASES.items() if field == 'commander')])
+    found = {match[1] for term in terms if (match := re.fullmatch(rf'(?:{names})(?::|<?=)(.+)', term, re.IGNORECASE))}
+    letters = _colour_letters(found.pop()) if len(found) == 1 else None
     return [name for letter, name in COLOURS if letter in (letters or '')]
 
 

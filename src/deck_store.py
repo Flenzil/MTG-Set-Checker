@@ -52,6 +52,33 @@ def check(deck) -> None:
         raise DeckError("This deck isn't laid out in a way the checker understands.") from e
     if not query.strip():
         raise DeckError('Add at least one thing to look for.')
+    search_terms(query)
+
+
+def search_terms(text: str) -> list[str]:
+    """Split a search at its spaces, keeping quotes, regular expressions and brackets whole.
+
+    Raises a DeckError if the quotes or brackets don't match up.
+    """
+    terms, start, depth, i = [], 0, 0, 0
+    whole = re.compile(r'''"[^"]*"|(?<=[:=])'[^']*'|(?<=[:=])/(?:\\.|[^/\\])+/(?=[\s)]|$)''')
+    while i < len(text):
+        match = whole.match(text, i)
+        if match:
+            i = match.end()
+            continue
+        if text[i] == '"':
+            raise DeckError('There is a " in the search that is never closed.')
+        depth += {'(': 1, ')': -1}.get(text[i], 0)
+        if depth < 0:
+            raise DeckError('There is a ) in the search without a ( before it.')
+        if text[i].isspace() and not depth:
+            terms.append(text[start:i])
+            start = i + 1
+        i += 1
+    if depth:
+        raise DeckError('There is a ( in the search that is never closed.')
+    return [term for term in [*terms, text[start:]] if term]
 
 
 def _check_values(node, name=None) -> None:
