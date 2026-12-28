@@ -15,7 +15,7 @@
   <form class="user-search" method="POST" action="{{ url_for('set_archidekt_user') }}">
     <label class="field">
       <span>Archidekt username</span>
-      <input type="text" name="username" value="{{ username }}" autocomplete="off" spellcheck="false" required>
+      <input type="text" name="username" value="{{ username }}" autocomplete="off" spellcheck="false" required data-invalid="Enter an Archidekt username.">
     </label>
     <button type="submit">Find decks</button>
   </form>
