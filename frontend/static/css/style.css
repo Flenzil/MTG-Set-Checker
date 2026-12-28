@@ -6,6 +6,16 @@
   --border: 3px dashed var(--ink);
   --gap: 24px;
   --header-height: 74px;
+
+  /* Colours */
+  --page: #faf8f3;
+  --warning: #fff1b8;
+  --white: #efe3b8;
+  --blue: #8fb8d0;
+  --black: #4a4543;
+  --red: #d98b73;
+  --green: #8fb08a;
+  --colourless: #c9c5c0;
 }
 
 * {
