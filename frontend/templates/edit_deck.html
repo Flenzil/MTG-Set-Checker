@@ -47,10 +47,10 @@
   <div class="page-title">
     <div class="deck-title">
       <div>
-        <h1>{{ original or 'New deck' }}</h1>
-        {% if not show_details %}<p class="deck-id" data-until="details">{{ 'Archidekt deck ' ~ values.archidekt if values.archidekt else 'No Archidekt deck' }}</p>{% endif %}
+        <h1 id="title">{{ original or 'New deck' }}</h1>
+        {% if original %}<p class="deck-id" id="deck-id" data-until="details" {% if show_details %}hidden{% endif %}></p>{% endif %}
       </div>
-      {% if not show_details %}<span data-until="details">{{ pencil('details', 'Edit the name and Archidekt deck') }}</span>{% endif %}
+      {% if original %}<span data-until="details" {% if show_details %}hidden{% endif %}>{{ pencil('details', 'Edit the name and Archidekt deck') }}</span>{% endif %}
     </div>
     <div class="editor-actions">
       <a class="button secondary" id="open-archidekt" target="_blank" rel="noopener" hidden>Archidekt ↗</a>
@@ -65,7 +65,7 @@
     <input type="hidden" name="version" value="{{ version or '' }}">
     <input type="hidden" name="view" value="">
 
-    <div class="fields details" id="edit-details" {% if not show_details %}hidden{% endif %}>
+    <div class="details" id="edit-details" {% if not show_details %}hidden{% endif %}>
       <label class="field">
         <span>Deck name</span>
         <input type="text" name="name" value="{{ name }}" autocomplete="off" required data-invalid="Give the deck a name.">
@@ -74,22 +74,23 @@
         <span>Archidekt deck (optional)</span>
         <input type="text" name="archidekt" value="{{ values.archidekt }}" placeholder="Link or ID" autocomplete="off">
       </label>
+      {% if original %}<button type="button" class="secondary" data-conceal="details">Done</button>{% endif %}
     </div>
 
     <div class="theme" data-until="theme">
-      {% if values.theme %}
-        <p class="theme-text">{{ values.theme }}</p>
-        {{ pencil('theme', 'Edit the theme') }}
-      {% else %}
-        <button type="button" class="theme-edit" data-reveal="theme">+ Add a theme</button>
-      {% endif %}
+      <p class="theme-text" id="theme-text"></p>
+      {{ pencil('theme', 'Edit the theme') }}
+      <button type="button" class="theme-edit" id="add-theme" data-reveal="theme">+ Add a theme</button>
     </div>
-    <label class="field theme-field" id="edit-theme" hidden>
-      <span>Theme (optional)</span>
-      <textarea name="theme" rows="2" maxlength="{{ max_theme }}" autocomplete="off">
+    <div class="details" id="edit-theme" hidden>
+      <label class="field theme-field">
+        <span>Theme (optional)</span>
+        <textarea name="theme" rows="2" maxlength="{{ max_theme }}" autocomplete="off">
 {{ values.theme }}</textarea>
-      <small>What the deck is about, in your own words. It's shown with the deck{% if ai_available %} and guides Claude's suggestions{% endif %}, but doesn't change what is searched for.</small>
-    </label>
+        <small>What the deck is about, in your own words. It's shown with the deck{% if ai_available %} and guides Claude's suggestions{% endif %}, but doesn't change what is searched for.</small>
+      </label>
+      <button type="button" class="secondary" data-conceal="theme">Done</button>
+    </div>
 
     <div class="views" role="radiogroup" aria-label="Edit as">
       {% for mode, label in [('form', 'Form'), ('search', 'Scryfall search'), ('yaml', 'YAML')] %}

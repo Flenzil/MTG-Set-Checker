@@ -8,18 +8,66 @@ function showMessage(text) {
   if (text) message.scrollIntoView({ block: 'nearest' });
 }
 
-/* Show the boxes for something that's only shown as text to begin with */
+/* The name, Archidekt deck and theme are shown as text, apart from while they're being edited */
+const parts = { details: ['name', 'archidekt'], theme: ['theme'] };
+const beforeEditing = {};
+
+function showText() {
+  const id = document.getElementById('deck-id');
+  if (id) { // there's nothing to show for a new deck
+    document.getElementById('title').textContent = field('name').value.trim();
+    // After a problem with saving, the boxes start with what wasn't saved
+    const changed = 'edited' in editor.dataset || parts.details.some((name) => field(name).value.trim() !== field(name).defaultValue);
+    const deck = archidektId() ?? field('archidekt').value.trim();
+    id.textContent = `${deck ? `Archidekt deck ${deck}` : 'No Archidekt deck'}${changed ? ' (not saved yet)' : ''}`;
+  }
+  const theme = field('theme').value.trim();
+  document.getElementById('theme-text').textContent = theme;
+  document.getElementById('theme-text').hidden = !theme;
+  document.querySelector('.pencil[data-reveal="theme"]').hidden = !theme;
+  document.getElementById('add-theme').hidden = Boolean(theme);
+}
+
+function setEditing(part, on) {
+  for (const text of document.querySelectorAll(`[data-until="${part}"]`)) text.hidden = on;
+  document.getElementById(`edit-${part}`).hidden = !on;
+}
+
 function reveal(part) {
-  for (const text of document.querySelectorAll(`[data-until="${part}"]`)) text.hidden = true;
-  document.getElementById(`edit-${part}`).hidden = false;
+  if (document.getElementById(`edit-${part}`).hidden) beforeEditing[part] = parts[part].map((name) => field(name).value);
+  setEditing(part, true);
+}
+
+/* Go back to text, keeping the changes to be saved with the rest of the deck, or not */
+function conceal(part, keep = true) {
+  const boxes = parts[part].map(field);
+  if (!keep) boxes.forEach((box, i) => { box.value = beforeEditing[part]?.[i] ?? box.defaultValue; });
+  if (!boxes.every((box) => box.reportValidity())) return;
+  linkArchidekt();
+  showText();
+  setEditing(part, false);
+  [...document.querySelectorAll(`[data-reveal="${part}"]`)].find((button) => !button.hidden)?.focus();
 }
 
 for (const button of document.querySelectorAll('[data-reveal]')) {
   button.addEventListener('click', () => {
     reveal(button.dataset.reveal);
-    const box = document.querySelector(`#edit-${button.dataset.reveal} :is(input, textarea)`);
+    const box = field(parts[button.dataset.reveal][0]);
     box.focus();
     box.setSelectionRange(box.value.length, box.value.length);
+  });
+}
+
+for (const button of editor.querySelectorAll('[data-conceal]')) {
+  const part = button.dataset.conceal;
+  button.addEventListener('click', () => conceal(part));
+  document.getElementById(`edit-${part}`).addEventListener('keydown', (event) => {
+    if (event.target === button || event.isComposing) return;
+    if (event.key === 'Escape') conceal(part, false);
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      conceal(part);
+    }
   });
 }
 
@@ -143,17 +191,22 @@ async function switchMode(next) {
   if (save) submitEditor(next);
 }
 
-/* Link to the deck in the Archidekt box, whether that's an ID or a link */
+/* The ID in the Archidekt box, whether that's an ID or a link */
+function archidektId() {
+  const text = field('archidekt').value.trim();
+  return text.match(/^\d+$/)?.[0] ?? text.match(/archidekt\.com\/decks\/(\d+)/)?.[1];
+}
+
 function linkArchidekt() {
   const link = document.getElementById('open-archidekt');
-  const text = field('archidekt').value.trim();
-  const id = text.match(/^\d+$/)?.[0] ?? text.match(/archidekt\.com\/decks\/(\d+)/)?.[1];
+  const id = archidektId();
   link.hidden = !id;
   if (id) link.href = `https://archidekt.com/decks/${id}`;
 }
 
 field('archidekt').addEventListener('input', linkArchidekt);
 linkArchidekt();
+showText();
 
 /* Fill in a new deck's name and colours from Archidekt, unless they already have been */
 let filledName = '';

@@ -1227,14 +1227,24 @@ summary + .section-body {
   font-weight: bold;
 }
 
-.fields {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+.details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
   gap: 16px;
 }
 
-.fields.details {
-  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+.details .field {
+  flex: 1 1 260px;
+}
+
+/* Beside the box, not the note under it */
+.details:has(.theme-field) {
+  align-items: flex-start;
+}
+
+.theme-field + button {
+  margin-top: 29px;
 }
 
 /* Each kind of rule has a row */
