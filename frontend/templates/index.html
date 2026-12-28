@@ -66,18 +66,20 @@
         <p>To see everything that suits one deck, use “All matches” on the <a href="{{ url_for('decks') }}">Decks page</a>.</p>
       </div>
     {% else %}
-      <h1 class="set-names">
-        {% for s in selected %}
-          <a href="https://scryfall.com/sets/{{ s.code }}" target="_blank" rel="noopener" title="Open on Scryfall">{{ s.name }}</a>{% if not loop.last %} + {% endif %}
-        {% endfor %}
-      </h1>
+      <div class="summary">
+        <h1 class="set-names {% if selected|length > 1 %}several{% endif %}">
+          {% for s in selected %}
+            <a href="https://scryfall.com/sets/{{ s.code }}" target="_blank" rel="noopener" title="Open on Scryfall"><img src="{{ s.icon }}" alt="">{{ s.name }}</a>
+          {% endfor %}
+        </h1>
 
-      <div class="status">
-        <p id="status" role="status">Checking {{ decks|length }} {{ 'deck' if decks|length == 1 else 'decks' }}</p>
-        <progress id="progress" max="{{ decks|length }}" value="0" aria-label="Decks checked"></progress>
+        <div class="status">
+          <p id="status" role="status">Checking {{ decks|length }} {{ 'deck' if decks|length == 1 else 'decks' }}</p>
+          <progress id="progress" max="{{ decks|length }}" value="0" aria-label="Decks checked"></progress>
+        </div>
+
+        <nav class="deck-nav" id="deck-nav" aria-label="Decks with matches"></nav>
       </div>
-
-      <nav class="deck-nav" id="deck-nav" aria-label="Decks with matches"></nav>
 
       <div id="results" data-url="{{ url_for('deck') }}">
         {% for name, archidekt_id in decks.items() %}

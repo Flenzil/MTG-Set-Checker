@@ -77,7 +77,14 @@ function showDeck(section, countText) {
 
   const link = document.createElement('a');
   link.href = `#${section.id}`;
-  link.textContent = `${section.dataset.name} (${countText})`;
+  link.title = section.dataset.name;
+  const strip = section.querySelector('.colour-strip')?.cloneNode(true) ?? document.createElement('span');
+  const name = document.createElement('span');
+  name.className = 'deck-nav-name';
+  name.textContent = section.dataset.name;
+  const count = document.createElement('span');
+  count.textContent = countText;
+  link.append(strip, name, ' ', count);
   link.addEventListener('click', () => { section.open = true; });
   $('deck-nav').append(link);
 }
