@@ -179,12 +179,25 @@ if (!field('original').value && field('archidekt').value && mode === 'form') sug
 /* Preview */
 const preview = document.getElementById('preview-results');
 const previewStatus = document.getElementById('preview-status');
+const previewWarnings = preview.querySelector('.warnings');
 let latestPreview = 0;
+
+/* Correct a tag wherever it appears in the view being edited. Nothing is saved yet */
+function fixTag({ tag, suggestion }, button) {
+  const wholeWord = new RegExp(`(?<![\\w-])${tag}(?![\\w-])`, 'g');
+  const boxes = mode === 'form' ? ['match-otag', 'exclude-otag'] : [mode];
+  for (const box of boxes.map(field)) {
+    box.value = box.value.replace(wholeWord, suggestion);
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  button.closest('li').remove();
+  if (!previewWarnings.children.length) previewWarnings.hidden = true;
+}
 
 document.getElementById('preview').addEventListener('click', async () => {
   const current = ++latestPreview;
   showMessage('');
-  showWarnings(preview, []);
+  showWarnings(previewWarnings, [], []);
   preview.querySelector('.cards').replaceChildren();
   previewStatus.textContent = 'Searching';
   preview.hidden = false;
@@ -203,7 +216,7 @@ document.getElementById('preview').addEventListener('click', async () => {
 
   const matches = `${data.total.toLocaleString()} ${data.total === 1 ? 'card matches' : 'cards match'} across all sets`;
   previewStatus.textContent = data.total > data.shown ? `${matches}. Showing the newest ${data.shown}.` : `${matches}.`;
-  showWarnings(preview, data.warnings);
+  showWarnings(previewWarnings, data.warnings, data.misspelled, fixTag);
   preview.querySelector('.cards').innerHTML = data.html;
 });
 

@@ -119,18 +119,19 @@ async function loadDecks() {
   for (const [i, section] of sections.entries()) {
     $('status').textContent = `Checking ${section.dataset.name} (${i + 1} of ${sections.length})`;
     try {
-      const { count, html, warnings } = await fetchDeck(section.dataset.name);
-      if (count || warnings.length) {
+      const { count, html, warnings, misspelled } = await fetchDeck(section.dataset.name);
+      if (count || warnings.length || misspelled.length) {
         section.querySelector('.cards').innerHTML = html;
         restoreCards(section);
-        showWarnings(section, warnings);
+        showWarnings(section.querySelector('.warnings'), warnings, misspelled,
+          ({ tag }, button) => fixSavedTag(section.dataset.name, tag, button));
         showDeck(section, String(count));
       }
       if (count) {
         total += count;
         matched++;
         if (section.dataset.archidekt) marking = marking.then(() => markOwnedCards(section));
-      } else if (!warnings.length) {
+      } else if (!warnings.length && !misspelled.length) {
         empty.push(section.dataset.name);
       }
     } catch (error) {

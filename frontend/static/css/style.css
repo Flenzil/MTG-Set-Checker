@@ -450,10 +450,29 @@ progress::-moz-progress-bar {
 
 .warnings {
   margin: 0 0 14px;
-  padding: 12px 12px 12px 36px;
+  padding: 0;
   border: 3px solid var(--ink);
   font-weight: bold;
+  list-style: none;
   overflow-wrap: anywhere;
+}
+
+.warnings li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 8px 12px;
+}
+
+.warnings span {
+  flex: 1 1 240px;
+}
+
+.warnings button {
+  padding: 5px 12px;
+  font-size: 0.875rem;
 }
 
 .card-list .button {
@@ -532,8 +551,7 @@ progress::-moz-progress-bar {
 }
 
 .deck-link {
-  flex: 1;
-  min-width: 0;
+  display: block;
   padding: 14px 18px;
   color: inherit;
   text-decoration: none;
@@ -550,13 +568,13 @@ progress::-moz-progress-bar {
   overflow-wrap: anywhere;
 }
 
-.deck-list .deck-warning {
-  width: fit-content;
-  margin-top: 10px;
-  padding: 6px 10px;
-  border: 3px solid var(--ink);
-  color: var(--ink);
-  font-weight: bold;
+.deck-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.deck-main .warnings {
+  margin: 0 18px 14px;
 }
 
 .user-search {

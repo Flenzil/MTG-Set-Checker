@@ -66,7 +66,8 @@ def deck():
     return jsonify(
         count=len(result['cards']),
         html=render_template('cards.html', cards=result['cards'], selectable=True),
-        warnings=result['warnings'] + tags.warnings(decks[name], HEADERS),
+        warnings=result['warnings'],
+        misspelled=tags.misspelled(decks[name], HEADERS),
     )
 
 
@@ -77,7 +78,7 @@ def decks():
             'name': name,
             'query': checker.get_query(deck),
             'archidekt': archidekt_id(deck),
-            'warnings': tags.warnings(deck, HEADERS),
+            'misspelled': tags.misspelled(deck, HEADERS),
         }
         for name, deck in checker.load_decks().items()
     ]
@@ -180,8 +181,23 @@ def preview_deck():
         total=result['total'],
         shown=len(result['cards']),
         html=render_template('cards.html', cards=result['cards']),
-        warnings=result['warnings'] + tags.warnings(deck, HEADERS),
+        warnings=result['warnings'],
+        misspelled=tags.misspelled(deck, HEADERS),
     )
+
+
+@app.route('/decks/fix-tag', methods=['POST'])
+def fix_tag():
+    """Correct a misspelled tag in the deck file."""
+    name, tag = request.form.get('name', ''), request.form.get('tag', '')
+    suggestion = tags.closest(tag, HEADERS)
+    if not suggestion:
+        return jsonify(error=f'There is no known correction for "{tag}".'), 400
+    try:
+        deck_store.replace_tag(name, tag, suggestion)
+    except deck_store.DeckError as e:
+        return jsonify(error=str(e)), 400
+    return jsonify(fixed=suggestion)
 
 
 @app.route('/tags')

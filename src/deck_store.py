@@ -6,6 +6,7 @@ elsewhere in the file survive.
 import hashlib
 import json
 import os
+import re
 import shutil
 import tempfile
 
@@ -112,6 +113,27 @@ def _link(text: str, name: str, deck, archidekt_id: int) -> tuple[str, dict]:
     start = rules.value[0][0].start_mark
     line = f'archidekt: {archidekt_id}\n{" " * start.column}'
     return text[:start.index] + line + text[start.index:], {'archidekt': archidekt_id, **deck}
+
+
+def replace_tag(name: str, tag: str, replacement: str) -> None:
+    """Change a tag in a deck, leaving the rest as it is written."""
+    text, decks = _read()
+    if name not in decks or tag not in checker.find_tags(decks[name]):
+        raise DeckError(f'{name} no longer has the tag "{tag}".')
+
+    whole_word = re.compile(rf'(?<![\w-]){re.escape(tag)}(?![\w-])')
+
+    def replace(node):
+        if isinstance(node, dict):
+            return {key: replace(value) for key, value in node.items()}
+        if isinstance(node, list):
+            return [replace(value) for value in node]
+        return whole_word.sub(replacement, node) if isinstance(node, str) else node
+
+    start, end = _span(text, name)
+    first_line = text.index(':', start)  # the deck's name stays as it is
+    changed = whole_word.sub(replacement, text[first_line:end])
+    _write(text[:first_line] + changed + text[end:], decks | {name: replace(decks[name])})
 
 
 def delete_deck(name: str, opened_version: str) -> None:

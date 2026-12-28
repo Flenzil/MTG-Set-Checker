@@ -63,12 +63,12 @@ def closest(tag: str, headers: dict) -> str | None:
     return matches[0] if matches else None
 
 
-def warnings(deck: dict | str, headers: dict) -> list[str]:
-    """A message for each misspelled tag in a deck's query. Scryfall ignores them silently."""
+def misspelled(deck: dict | str, headers: dict) -> list[dict]:
+    """The tags in a deck's query that don't exist, with corrections. Scryfall ignores them silently."""
     if not load(headers):
         return []  # with no record, each tag would need its own search
 
-    messages = []
+    found = []
     for tag in checker.find_tags(deck):
         try:
             if exists(tag, headers):
@@ -77,8 +77,8 @@ def warnings(deck: dict | str, headers: dict) -> list[str]:
             continue  # can't be sure, so say nothing
         suggestion = closest(tag, headers)
         advice = f'Did you mean "{suggestion}"?' if suggestion else 'Check its spelling.'
-        messages.append(f'No cards have the tag "{tag}". {advice}')
-    return messages
+        found.append({'tag': tag, 'suggestion': suggestion, 'message': f'No cards have the tag "{tag}". {advice}'})
+    return found
 
 
 def _names(tags: dict[str, dict]) -> set[str]:

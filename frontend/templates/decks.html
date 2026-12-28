@@ -20,13 +20,24 @@
     <ul class="deck-list">
       {% for deck in decks %}
         <li class="deck-row">
+          <div class="deck-main">
           <a class="deck-link" href="{{ url_for('edit_deck', name=deck.name) }}">
             <h2>{{ deck.name }}</h2>
             <p>{{ deck.query }}</p>
-            {% for warning in deck.warnings %}
-              <p class="deck-warning">{{ warning }}</p>
-            {% endfor %}
           </a>
+          {% if deck.misspelled %}
+            <ul class="warnings">
+              {% for item in deck.misspelled %}
+                <li>
+                  <span>{{ item.message }}</span>
+                  {% if item.suggestion %}
+                    <button type="button" data-fix="{{ item.tag }}" data-deck="{{ deck.name }}">Fix spelling</button>
+                  {% endif %}
+                </li>
+              {% endfor %}
+            </ul>
+          {% endif %}
+          </div>
           {% if deck.archidekt %}
             <a class="button secondary" href="https://archidekt.com/decks/{{ deck.archidekt }}" target="_blank" rel="noopener" aria-label="Open {{ deck.name }} in Archidekt">Archidekt</a>
           {% endif %}
