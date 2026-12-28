@@ -8,7 +8,7 @@
   const list = document.getElementById('ai-rules');
   const useTheme = document.getElementById('use-theme');
   const BROAD = 1000;
-  const FIELD_NAMES = { type: 'Card type', otag: 'Tag', keyword: 'Keyword', oracle: 'Rules text', mv: 'Mana value' };
+  const FIELD_NAMES = { type: 'Card type', otag: 'Tag', art: 'Art tag', keyword: 'Keyword', oracle: 'Rules text', mv: 'Mana value' };
 
   toggle.addEventListener('change', async () => {
     const on = toggle.checked;
@@ -39,7 +39,7 @@
     button.className = 'secondary';
     button.textContent = 'Add';
     button.setAttribute('aria-label', `Add ${rule.textContent}`);
-    if (name === 'otag') addTooltip(button, aboutTag(about));
+    if (name === 'otag' || name === 'art') addTooltip(button, aboutTag(about));
     button.addEventListener('click', async () => {
       // One at a time, as each addition builds on the last
       const buttons = [...list.querySelectorAll('button:not([data-added])')];

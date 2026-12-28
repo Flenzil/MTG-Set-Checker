@@ -33,6 +33,7 @@ class AssistantTest(unittest.TestCase):
             patch.object(checker, 'tag_exists', return_value=False),
             patch.object(checker, 'keyword_exists', return_value=False),
             patch.object(tags.oracle.record, 'data', {'repeatable-scry': tag, 'rare': tag | {'cards': 2}}),
+            patch.object(tags.art.record, 'data', {'sea-serpent': tag | {'cards': 9}}),
             patch.object(keywords._record, 'data', ['Landfall']),
             patch.object(card_lists._types, 'data', {'kraken': ['creature']}),
         ]:
@@ -96,15 +97,17 @@ class AssistantTest(unittest.TestCase):
         with patch.object(checker, 'get_matches', side_effect=lambda deck, *_: found if deck['oracle'] == 'scry' else {'total': 0}):
             response = self.ask([
                 rule('otag', 'Repeatable Scry'), rule('otag', 'repeatable-scri'), rule('otag', 'nonsense'),
+                rule('art', 'Sea Serpents'), rule('art', 'menace'),
                 rule('keyword', 'landfall'), rule('keyword', 'blorp'),
                 rule('type', 'Kraken', 'exclude'), rule('type', 'legendary kraken'),
                 rule('mv', '>=6'), rule('mv', 'big'),
                 rule('oracle', '"scry"'), rule('oracle', 'never printed'),
             ], archidekt='7')
         self.assertEqual([(r['part'], r['field'], r['value']) for r in response.json['rules']], [
-            ('match', 'otag', 'repeatable-scry'), ('match', 'keyword', 'landfall'), ('exclude', 'type', 'kraken'),
+            ('match', 'otag', 'repeatable-scry'), ('match', 'art', 'sea-serpent'), ('match', 'keyword', 'landfall'), ('exclude', 'type', 'kraken'),
             ('match', 'mv', '>=6'), ('match', 'oracle', 'scry')])
         self.assertEqual(response.json['rules'][0]['cards'], 50)
+        self.assertEqual(response.json['rules'][1]['artworks'], 9)
 
     def test_scryfall_failing_keeps_the_rest(self):
         with patch.object(checker, '_request', side_effect=checker.RateLimited(5)), \

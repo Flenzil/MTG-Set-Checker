@@ -44,12 +44,19 @@ its own, as a broad one floods the results. Aim for rules that match tens or a f
 Fields:
 - type: one card type, supertype or subtype, such as "warrior". Never several together.
 - otag: a tag for what a card does, copied exactly from the list of tags.
+- art: a tag for something that can be seen in a card's artwork, such as "volcano", "wolf" or "shipwreck". There is no \
+list of these, so use the plainest name for the thing, usually a single noun. They only cover what is literally \
+visible, never a mood or an idea.
 - keyword: one keyword ability or action, such as "landfall".
 - oracle: a short phrase exactly as it's worded on cards, such as "whenever you sacrifice".
 - mv: a mana value, such as ">=6".
 People add tags to cards by hand, so the newest cards often lack them. Where a theme has a phrase that such cards \
 nearly always use, suggest an oracle rule for it as well as the tag. Keep phrases short, so that they match different \
 wordings.
+
+If the theme, given or inferred, has a look to it, suggest two to four art rules for the things that most set that look \
+apart. They find cards that feel right whatever they do, so avoid things that are common in art of every kind. If the \
+deck is only about mechanics, suggest none.
 
 Suggest up to 16 rules, best first, without ones the deck already has. Give each a reason of at most 20 words, about \
 this deck. In the summary, say in one or two plain sentences what you think the deck is going for, in a way that \
@@ -66,7 +73,7 @@ SCHEMA = {
                 'type': 'object',
                 'properties': {
                     'part': {'enum': ['match', 'exclude']},
-                    'field': {'enum': ['type', 'otag', 'keyword', 'oracle', 'mv']},
+                    'field': {'enum': ['type', 'otag', 'art', 'keyword', 'oracle', 'mv']},
                     'value': {'type': 'string'},
                     'reason': {'type': 'string'},
                 },
@@ -78,6 +85,8 @@ SCHEMA = {
     'required': ['summary', 'rules'],
     'additionalProperties': False,
 }
+
+TAG_LISTS = {'otag': tags.oracle, 'art': tags.art}
 
 
 class AssistantError(Exception):
@@ -169,15 +178,15 @@ def _check(rules: list[dict], headers: dict) -> list[dict]:
             # Couldn't look it up, which only makes names suspicious, as they should be on record
             value = text if rule['field'] == 'oracle' else None
         if value:
-            about = tags.oracle.describe(value, headers) if rule['field'] == 'otag' else {}
+            about = TAG_LISTS[rule['field']].describe(value, headers) if rule['field'] in TAG_LISTS else {}
             checked.setdefault((rule['field'], value), rule | {'value': value} | about)
     return list(checked.values())
 
 
 def _check_value(field: str, value: str, headers: dict) -> str | None:
-    if field == 'otag':
-        value = tags.slug(value)
-        return value if tags.oracle.exists(value, headers) else tags.oracle.closest(value, headers)
+    if field in TAG_LISTS:
+        value, tag_list = tags.slug(value), TAG_LISTS[field]
+        return value if tag_list.exists(value, headers) else tag_list.closest(value, headers)
     if field == 'keyword':
         return value.lower() if keywords.exists(value, headers) else keywords.closest(value, headers)
     if field == 'type':
