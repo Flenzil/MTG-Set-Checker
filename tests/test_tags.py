@@ -100,15 +100,19 @@ class TagsTest(unittest.TestCase):
         with (
             patch.object(checker, 'load_decks', return_value={'Deck': deck}),
             patch.object(checker, 'get_deck_cards', return_value={'cards': [], 'warnings': ['Other']}),
-            patch.object(checker, 'preview_deck', return_value={'cards': [], 'total': 0, 'warnings': []}),
         ):
             page = client.get('/decks').text
             self.assertIn('Did you mean &#34;mill-self&#34;?', page)
             self.assertEqual(page.count('Fix spelling'), 1)
             results = client.get('/deck?name=Deck&set=x').json
             self.assertEqual((results['warnings'], results['misspelled']), (['Other'], found))
-            preview = client.post('/decks/preview', data={'mode': 'search', 'search': 'otag:mill-slef'})
-            self.assertEqual(preview.json['misspelled'], found[:1])
+            for data, expected in [
+                ({'mode': 'search', 'search': 'otag:mill-slef'}, found[:1]),
+                ({'mode': 'form', 'match-otag': 'mill\r\nmill-slef', 'archidekt': 'unfinished'}, found[:1]),
+                ({'mode': 'form'}, []),
+                ({'mode': 'yaml', 'yaml': 'otag: mill-slef: x'}, []),
+            ]:
+                self.assertEqual(client.post('/decks/check-tags', data=data).json, expected)
 
             checker.tag_exists.side_effect = checker.RateLimited(5)
             self.assertEqual(client.get('/decks').status_code, 200)

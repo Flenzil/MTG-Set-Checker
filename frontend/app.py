@@ -182,8 +182,19 @@ def preview_deck():
         shown=len(result['cards']),
         html=render_template('cards.html', cards=result['cards']),
         warnings=result['warnings'],
-        misspelled=tags.misspelled(deck, HEADERS),
     )
+
+
+@app.route('/decks/check-tags', methods=['POST'])
+def check_tags():
+    """The misspelled tags in a deck that is still being edited."""
+    values = deck_form.values_from_request(request.form) | {'archidekt': ''}
+    try:
+        deck = deck_form.deck_from_values(values)
+        deck_store.check(deck)
+    except deck_store.DeckError:
+        return jsonify([])  # unfinished, which is reported on saving
+    return jsonify(tags.misspelled(deck, HEADERS))
 
 
 @app.route('/decks/fix-tag', methods=['POST'])

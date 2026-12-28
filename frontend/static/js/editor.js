@@ -20,6 +20,7 @@ function showMode(next) {
   for (const pane of editor.querySelectorAll('.pane')) pane.hidden = pane.dataset.mode !== next;
   document.getElementById('suggestions').hidden = next === 'search';
   document.getElementById('suggest-yaml').hidden = next !== 'yaml';
+  checkSpelling();
 }
 
 function fillViews(values) {
@@ -176,23 +177,49 @@ suggestButton.addEventListener('click', suggestRules);
 // A new deck started from Archidekt has no rules yet, so offer some straight away
 if (!field('original').value && field('archidekt').value && mode === 'form') suggestRules();
 
+/* Spelling of tags, checked when a line is finished or a box is left */
+const spellingLists = [...editor.querySelectorAll('.spelling')];
+const wholeWord = (tag) => new RegExp(`(?<![\\w-])${tag}(?![\\w-])`, 'gi');
+let latestCheck = 0;
+
+async function checkSpelling() {
+  const current = ++latestCheck;
+  let misspelled;
+  try {
+    const response = await fetch(editor.dataset.checkTags, { method: 'POST', body: new FormData(editor) });
+    if (!response.ok) return;
+    misspelled = await response.json();
+  } catch {
+    return; // only a convenience, so not worth interrupting for
+  }
+  if (current !== latestCheck) return;
+
+  for (const list of spellingLists) {
+    const box = field(list.dataset.box);
+    const isShown = list.dataset.box === mode || (mode === 'form' && list.dataset.box.endsWith('-otag'));
+    const found = isShown ? misspelled.filter(({ tag }) => wholeWord(tag).test(box.value)) : [];
+    showWarnings(list, [], found, ({ tag, suggestion }) => {
+      box.value = box.value.replace(wholeWord(tag), suggestion);
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+      checkSpelling();
+    });
+  }
+}
+
+const hasTags = (box) => /^(match-otag|exclude-otag|search|yaml)$/.test(box.name);
+editor.addEventListener('input', (event) => {
+  if (hasTags(event.target) && ['insertLineBreak', 'insertFromPaste'].includes(event.inputType)) checkSpelling();
+});
+// Fires on leaving a box that was edited
+editor.addEventListener('change', (event) => {
+  if (hasTags(event.target)) checkSpelling();
+});
+
 /* Preview */
 const preview = document.getElementById('preview-results');
 const previewStatus = document.getElementById('preview-status');
 const previewWarnings = preview.querySelector('.warnings');
 let latestPreview = 0;
-
-/* Correct a tag wherever it appears in the view being edited. Nothing is saved yet */
-function fixTag({ tag, suggestion }, button) {
-  const wholeWord = new RegExp(`(?<![\\w-])${tag}(?![\\w-])`, 'g');
-  const boxes = mode === 'form' ? ['match-otag', 'exclude-otag'] : [mode];
-  for (const box of boxes.map(field)) {
-    box.value = box.value.replace(wholeWord, suggestion);
-    box.dispatchEvent(new Event('input', { bubbles: true }));
-  }
-  button.closest('li').remove();
-  if (!previewWarnings.children.length) previewWarnings.hidden = true;
-}
 
 document.getElementById('preview').addEventListener('click', async () => {
   const current = ++latestPreview;
@@ -216,7 +243,7 @@ document.getElementById('preview').addEventListener('click', async () => {
 
   const matches = `${data.total.toLocaleString()} ${data.total === 1 ? 'card matches' : 'cards match'} across all sets`;
   previewStatus.textContent = data.total > data.shown ? `${matches}. Showing the newest ${data.shown}.` : `${matches}.`;
-  showWarnings(previewWarnings, data.warnings, data.misspelled, fixTag);
+  showWarnings(previewWarnings, data.warnings, []);
   preview.querySelector('.cards').innerHTML = data.html;
 });
 

@@ -457,6 +457,10 @@ progress::-moz-progress-bar {
   overflow-wrap: anywhere;
 }
 
+.fields + .warnings {
+  margin: 16px 0 0;
+}
+
 .warnings li {
   display: flex;
   flex-wrap: wrap;

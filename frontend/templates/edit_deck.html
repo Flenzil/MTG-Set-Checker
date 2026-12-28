@@ -16,6 +16,7 @@
       </label>
     {% endfor %}
   </div>
+  <ul class="warnings spelling" data-box="{{ part }}-otag" aria-live="polite" hidden></ul>
 {% endmacro %}
 
 {% block content %}
@@ -26,7 +27,7 @@
 
   <p class="message" id="message" role="alert" {% if not error %}hidden{% endif %}>{{ error or '' }}</p>
 
-  <form class="editor" id="editor" method="POST" action="{{ url_for('edit_deck') }}" data-convert="{{ url_for('convert_deck') }}" data-add-rule="{{ url_for('add_rule') }}" data-suggestions="{{ url_for('suggest_rules') }}" data-tags="{{ url_for('check_tag') }}" data-preview="{{ url_for('preview_deck') }}" {% if error %}data-edited{% endif %}>
+  <form class="editor" id="editor" method="POST" action="{{ url_for('edit_deck') }}" data-convert="{{ url_for('convert_deck') }}" data-check-tags="{{ url_for('check_tags') }}" data-add-rule="{{ url_for('add_rule') }}" data-suggestions="{{ url_for('suggest_rules') }}" data-tags="{{ url_for('check_tag') }}" data-preview="{{ url_for('preview_deck') }}" {% if error %}data-edited{% endif %}>
     <input type="hidden" name="original" value="{{ original or '' }}">
     <input type="hidden" name="version" value="{{ version or '' }}">
     <input type="hidden" name="simple" value="{{ 'true' if values.simple else 'false' }}">
@@ -76,6 +77,7 @@
       <p class="hint">Anything that works on scryfall.com. The sets you pick are added for you. <a href="https://scryfall.com/docs/syntax" target="_blank" rel="noopener">Search syntax</a></p>
       <textarea name="search" rows="6" spellcheck="false" aria-label="Scryfall search">
 {{ values.search }}</textarea>
+      <ul class="warnings spelling" data-box="search" aria-live="polite" hidden></ul>
     </fieldset>
 
     <fieldset class="pane" data-mode="yaml">
@@ -83,6 +85,7 @@
       <p class="hint">For decks that need nested all, any or exclude rules.</p>
       <textarea name="yaml" rows="16" spellcheck="false" aria-label="YAML">
 {{ values.yaml }}</textarea>
+      <ul class="warnings spelling" data-box="yaml" aria-live="polite" hidden></ul>
     </fieldset>
 
     <fieldset id="suggestions">
