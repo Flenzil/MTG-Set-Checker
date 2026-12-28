@@ -96,7 +96,7 @@ class ArchidektTest(unittest.TestCase):
         sets = [{'name': 'X', 'code': 'x', 'icon': '', 'type': 'core', 'released': ''}]
         with patch.object(checker, 'get_sets', return_value=sets):
             page = self.client.get('/?set=x').text
-        self.assertEqual(page.count('https://archidekt.com/decks/'), 1)
+        self.assertEqual(page.count('https://archidekt.com/decks/'), 2)  # by its name, and by the selected cards
         self.assertIn('https://archidekt.com/decks/1"', page)
 
     def test_cards_in_deck(self):

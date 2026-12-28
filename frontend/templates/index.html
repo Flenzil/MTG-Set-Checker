@@ -68,7 +68,12 @@
       <div id="results" data-url="{{ url_for('deck') }}">
         {% for name, archidekt_id in decks.items() %}
           <details class="deck" id="deck-{{ loop.index }}" data-name="{{ name }}" {% if archidekt_id %}data-archidekt="{{ url_for('archidekt_cards', name=name) }}"{% endif %} open hidden>
-            <summary>{{ colour_strip(colours[name]) }}<h2>{{ name }}</h2> <span class="count"></span> <a class="edit" href="{{ url_for('edit_deck', name=name) }}">Edit</a></summary>
+            <summary>{{ colour_strip(colours[name]) }}<h2>{{ name }}</h2> <span class="count"></span>
+              <span class="deck-links">
+                {% if archidekt_id %}<a href="https://archidekt.com/decks/{{ archidekt_id }}" target="_blank" rel="noopener" aria-label="Open {{ name }} in Archidekt">Archidekt ↗</a>{% endif %}
+                <a href="{{ url_for('edit_deck', name=name) }}" aria-label="Edit {{ name }}">Edit</a>
+              </span>
+            </summary>
             <ul class="warnings" hidden></ul>
       <p class="archidekt-error" hidden></p>
             <ul class="cards"></ul>

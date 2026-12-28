@@ -533,7 +533,8 @@ progress::-moz-progress-bar {
   bottom: -3px;
 }
 
-.deck summary:hover h2 {
+/* Clicking the row collapses it, but clicking a link in it doesn't */
+.deck summary:hover:not(:has(a:hover)) h2 {
   text-decoration: underline;
   text-decoration-thickness: 3px;
   text-underline-offset: 4px;
@@ -544,9 +545,21 @@ progress::-moz-progress-bar {
   color: var(--muted);
 }
 
-.edit {
+.deck-links {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px 16px;
   margin-left: auto;
+}
+
+.deck-links a {
   color: inherit;
+}
+
+.deck-links a:hover {
+  text-decoration-thickness: 3px;
 }
 
 .cards {
@@ -1038,6 +1051,11 @@ progress::-moz-progress-bar {
 
   h1 {
     font-size: 1.6rem;
+  }
+
+  .deck-links {
+    flex-direction: column;
+    align-items: flex-end;
   }
 
   .cards {
