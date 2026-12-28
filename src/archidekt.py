@@ -10,6 +10,8 @@ import time
 
 import requests
 
+from src import tags as tags_record
+
 API = 'https://archidekt.com/api/decks'
 REQUEST_INTERVAL = 0.5
 # Short, so that changes made on Archidekt show up soon
@@ -87,18 +89,12 @@ def get_profile(deck_id: int, headers: dict) -> dict:
                 continue
             details = card['card']['oracleCard']
             size += 1
-            tags.update({tag_slug(tag) for tag in details['oTags'] + details['inheritedTags']})
+            tags.update({tags_record.slug(tag) for tag in details['oTags'] + details['inheritedTags']})
             if 'Creature' in details['types']:
                 types.update({type.lower() for type in details['subTypes']})
     except (KeyError, TypeError) as e:
         raise ArchidektError("Archidekt's reply wasn't in the expected format.") from e
     return {'size': size, 'tags': dict(tags), 'types': dict(types)}
-
-
-def tag_slug(tag: str) -> str:
-    """Write a tag the way Scryfall searches do: 'gains +1/+1 counters' is 'gains-pp-counters'."""
-    tag = tag.lower().replace('+1/+1', 'pp').replace('-1/-1', 'mm').replace("'", '')
-    return re.sub(r'[^a-z0-9]+', '-', tag).strip('-')
 
 
 def card_key(name: str) -> str:

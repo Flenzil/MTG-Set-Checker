@@ -1,0 +1,116 @@
+"""A record of every card tag on Scryfall, from its official bulk data.
+
+It's downloaded when first needed and then once a week. If it can't be
+downloaded, an older copy is used, or an empty record if there isn't one.
+"""
+import difflib
+import gzip
+import json
+import os
+import re
+import threading
+import time
+
+import requests
+
+from src import mtg_set_checker as checker
+
+TAGS_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'scryfall_tags.json')
+MAX_AGE_SECONDS = 7 * 24 * 60 * 60
+RETRY_SECONDS = 10 * 60
+
+_lock = threading.Lock()
+_tags = None
+_check_after = 0.0
+
+
+def slug(tag: str) -> str:
+    """Write a tag's name the way searches do: 'gains +1/+1 counters' is 'gains-pp-counters'."""
+    tag = tag.lower().replace('+1/+1', 'pp').replace('-1/-1', 'mm').replace("'", '')
+    return re.sub(r'[^a-z0-9]+', '-', tag).strip('-')
+
+
+def load(headers: dict) -> dict[str, dict]:
+    """Every tag that any card has, by name. Each has a description, other names and a card count."""
+    global _tags, _check_after
+
+    with _lock:
+        if _tags is not None and time.time() < _check_after:
+            return _tags
+
+        saved, age = _read()
+        if saved is not None and age < MAX_AGE_SECONDS:
+            _tags, _check_after = saved, time.time() + MAX_AGE_SECONDS - age
+            return _tags
+        try:
+            _tags = _download(headers)
+            _write(_tags)
+            _check_after = time.time() + MAX_AGE_SECONDS
+        except (checker.ScryfallError, requests.RequestException, OSError, ValueError, KeyError, StopIteration):
+            _tags = saved or {}
+            _check_after = time.time() + RETRY_SECONDS
+        return _tags
+
+
+def exists(tag: str, headers: dict) -> bool:
+    """Whether any card has a tag. Ones that aren't on record are looked up, in case they're new."""
+    return tag.lower() in _names(load(headers)) or checker.tag_exists(tag, headers)
+
+
+def closest(tag: str, headers: dict) -> str | None:
+    """The most similar tag, for fixing typos."""
+    matches = difflib.get_close_matches(tag.lower(), _names(load(headers)), n=1, cutoff=0.8)
+    return matches[0] if matches else None
+
+
+def _names(tags: dict[str, dict]) -> set[str]:
+    return set(tags).union(*(tag['aliases'] for tag in tags.values()))
+
+
+def _download(headers: dict) -> dict[str, dict]:
+    files = checker._request(f'{checker.API}/bulk-data', headers)['data']
+    url = next(file['jsonl_download_uri'] for file in files if file['type'] == 'oracle_tags')
+    response = requests.get(url, headers=headers, timeout=60)
+    response.raise_for_status()
+    lines = gzip.decompress(response.content).decode().splitlines()
+    return _summarise([json.loads(line) for line in lines if line.strip()])
+
+
+def _summarise(records: list[dict]) -> dict[str, dict]:
+    by_id = {record['id']: record for record in records}
+    cards = {}
+
+    def cards_with(id):
+        # A tag also covers the cards of the tags beneath it: 'mill' includes 'mill-self'
+        if id not in cards:
+            cards[id] = set()  # in case tags ever contain each other
+            record = by_id.get(id, {'taggings': [], 'child_ids': []})
+            found = {tagging['oracle_id'] for tagging in record['taggings']}
+            cards[id] = found.union(*(cards_with(child) for child in record['child_ids']))
+        return cards[id]
+
+    tags = {}
+    for record in sorted(records, key=lambda record: record['slug']):
+        count = len(cards_with(record['id']))
+        if count:
+            name = slug(record['label'])
+            tags[name] = {
+                'description': (record['description'] or '').strip(),
+                'aliases': sorted({record['slug'], *map(slug, record['aliases'])} - {name}),
+                'cards': count,
+            }
+    return tags
+
+
+def _read() -> tuple[dict | None, float]:
+    try:
+        with open(TAGS_FILE, encoding='utf-8') as f:
+            return json.load(f), time.time() - os.path.getmtime(TAGS_FILE)
+    except (FileNotFoundError, ValueError):
+        return None, 0
+
+
+def _write(tags: dict) -> None:
+    with open(TAGS_FILE + '.new', 'w', encoding='utf-8') as f:
+        json.dump(tags, f, ensure_ascii=False, indent=1)
+    os.replace(TAGS_FILE + '.new', TAGS_FILE)

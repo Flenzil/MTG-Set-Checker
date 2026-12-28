@@ -1,0 +1,94 @@
+import gzip
+import json
+import os
+import tempfile
+import unittest
+from unittest.mock import Mock, patch
+
+import requests
+
+from frontend.app import app
+from src import mtg_set_checker as checker
+from src import tags
+
+
+def record(id, label, cards=(), children=(), aliases=()):
+    return {
+        'id': id, 'label': label, 'slug': label.replace('+1/+1', 'p1-p1').replace(' ', '-'), 'description': None,
+        'child_ids': list(children), 'aliases': list(aliases), 'taggings': [{'oracle_id': card} for card in cards],
+    }
+
+
+RECORDS = [
+    record(1, 'mill', children=[2, 3]),
+    record(2, 'mill-self', cards='ab'),
+    record(3, 'mill-opponent', cards='bc'),
+    record(4, 'gains +1/+1 counters', cards='a', aliases=['gets bigger']),
+    record(5, 'unused'),
+]
+
+
+class TagsTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        body = '\n'.join(json.dumps(r) for r in RECORDS).encode()
+        for patcher in [
+            patch.object(tags, 'TAGS_FILE', os.path.join(folder.name, 'tags.json')),
+            patch.object(tags, '_tags', None),
+            patch.object(checker, '_request', return_value={'data': [{'type': 'oracle_tags', 'jsonl_download_uri': 'x'}]}),
+            patch.object(checker, 'tag_exists', return_value=False),
+        ]:
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        patcher = patch.object(tags.requests, 'get', return_value=Mock(content=gzip.compress(body)))
+        self.get = patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def forget(self):
+        tags._tags = None
+
+    def test_record(self):
+        self.assertEqual({name: tag['cards'] for name, tag in tags.load({}).items()}, {
+            'mill': 3, 'mill-self': 2, 'mill-opponent': 2, 'gains-pp-counters': 1})
+        for name in ['mill', 'Mill', 'gains-pp-counters', 'gains-p1-p1-counters', 'gets-bigger']:
+            self.assertTrue(tags.exists(name, {}), name)
+        self.assertFalse(tags.exists('unused', {}))
+
+    def test_downloaded_once_a_week(self):
+        tags.load({})
+        tags.load({})
+        self.forget()
+        tags.load({})
+        self.assertEqual(self.get.call_count, 1)
+
+        os.utime(tags.TAGS_FILE, (0, 0))
+        self.forget()
+        tags.load({})
+        self.assertEqual(self.get.call_count, 2)
+
+    def test_download_failure(self):
+        self.get.side_effect = requests.ConnectionError()
+        self.assertEqual(tags.load({}), {})
+        self.assertIsNone(tags.closest('mil', {}))
+        self.assertEqual(self.get.call_count, 1)  # doesn't keep retrying
+
+        self.get.side_effect = None
+        self.forget()
+        tags.load({})
+        os.utime(tags.TAGS_FILE, (0, 0))
+        self.get.side_effect = requests.ConnectionError()
+        self.forget()
+        self.assertIn('mill', tags.load({}))
+
+    def test_checking_a_tag(self):
+        client = app.test_client()
+        self.assertEqual(client.get('/tags?name=mill-self').json, {'exists': True})
+        self.assertEqual(client.get('/tags?name=mill-slef').json, {'exists': False, 'closest': 'mill-self'})
+        self.assertEqual(client.get('/tags?name=vehicle').json, {'exists': False, 'closest': None})
+        checker.tag_exists.return_value = True  # added since the last download
+        self.assertEqual(client.get('/tags?name=vehicle').json, {'exists': True})
+
+
+if __name__ == '__main__':
+    unittest.main()

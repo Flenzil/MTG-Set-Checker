@@ -3,7 +3,7 @@ import os
 import re
 from urllib.parse import urlsplit
 
-from src import archidekt, config, deck_form, deck_store, suggestions
+from src import archidekt, config, deck_form, deck_store, suggestions, tags
 from src import mtg_set_checker as checker
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -185,13 +185,9 @@ def check_tag():
     tag = request.args.get('name', '')
     if not re.fullmatch(r'[\w-]+', tag):
         return jsonify(error='That is not a tag.'), 400
-    if checker.tag_exists(tag, HEADERS):
+    if tags.exists(tag, HEADERS):
         return jsonify(exists=True)
-
-    closest = suggestions.closest_tag(tag)
-    if closest and not checker.tag_exists(closest, HEADERS):
-        closest = None
-    return jsonify(exists=False, closest=closest)
+    return jsonify(exists=False, closest=tags.closest(tag, HEADERS))
 
 
 @app.route('/archidekt')

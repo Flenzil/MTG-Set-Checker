@@ -4,3 +4,4 @@ __pycache__/
 config.yaml
 deck_queries.yaml
 archidekt_cache.json
+scryfall_tags.json

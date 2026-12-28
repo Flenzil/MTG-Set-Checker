@@ -4,7 +4,6 @@ A tag or creature type is worth suggesting if it's much more common in this deck
 than in the user's other decks, which is what separates a theme from something
 every deck has, like removal.
 """
-import difflib
 import json
 import math
 import os
@@ -35,20 +34,12 @@ _lock = threading.Lock()
 def suggest(deck_id: int, other_ids: list[int], headers: dict) -> dict[str, list[dict]]:
     """The most distinctive creature types and tags of a deck, best first."""
     deck = archidekt.get_profile(deck_id, headers)
-    _remember(deck_id, deck)
     others = _load_profiles([id for id in other_ids if id != deck_id], headers)
     tags = _rank(deck, others, 'tags')
     return {
         'type': _rank(deck, others, 'types'),
         'otag': [tag for tag in tags if not GENERIC.fullmatch(tag['value'])][:MAX_SUGGESTIONS],
     }
-
-
-def closest_tag(tag: str) -> str | None:
-    """The most similar tag among the cards in decks seen so far, for fixing typos."""
-    known = {known for profile in _read_cache().values() for known in profile['tags']}
-    matches = difflib.get_close_matches(tag.lower(), known, n=1, cutoff=0.8)
-    return matches[0] if matches else None
 
 
 def _rank(deck: dict, others: list[dict], kind: str) -> list[dict]:
@@ -61,11 +52,6 @@ def _rank(deck: dict, others: list[dict], kind: str) -> list[dict]:
             scores[value] = count * math.log2(lift)
     best = sorted(scores, key=lambda value: (-scores[value], value))
     return [{'value': value, 'count': deck[kind][value]} for value in best]
-
-
-def _remember(deck_id: int, profile: dict) -> None:
-    with _lock:
-        _write_cache(_read_cache() | {str(deck_id): profile | {'expires': time.time() + CACHE_SECONDS}})
 
 
 def _load_profiles(deck_ids: list[int], headers: dict) -> list[dict]:
