@@ -16,12 +16,15 @@
 
     <div class="set-list" id="set-list">
       {% for s in sets %}
-        <label class="set" data-search="{{ s.name|lower }} {{ s.code }}" {% if s.type in extra_types %}data-extra{% if s.code not in selected_codes %} hidden{% endif %}{% endif %}>
-          <input type="checkbox" name="set" value="{{ s.code }}" autocomplete="off" {% if s.code in selected_codes %}checked{% endif %}>
-          <img src="{{ s.icon }}" alt="" width="22" height="22" loading="lazy">
-          <span class="set-name">{{ s.name }}</span>
-          <span class="set-meta">{{ s.code|upper }} {{ s.released[:4] }}</span>
-        </label>
+        <div class="set" data-search="{{ s.name|lower }} {{ s.code }}" {% if s.type in extra_types %}data-extra{% if s.code not in selected_codes %} hidden{% endif %}{% endif %}>
+          <label>
+            <input type="checkbox" name="set" value="{{ s.code }}" autocomplete="off" {% if s.code in selected_codes %}checked{% endif %}>
+            <img src="{{ s.icon }}" alt="" width="22" height="22" loading="lazy">
+            <span class="set-name">{{ s.name }}</span>
+            <span class="set-meta">{{ s.code|upper }} {{ s.released[:4] }}</span>
+          </label>
+          <a href="https://scryfall.com/sets/{{ s.code }}" target="_blank" rel="noopener" title="Open on Scryfall" aria-label="Open {{ s.name }} on Scryfall">↗</a>
+        </div>
       {% endfor %}
       <p id="no-sets" hidden>No sets match.</p>
     </div>
@@ -49,7 +52,11 @@
         <p>Tick one or more sets to see which of their new cards suit your {{ decks|length }} decks.</p>
       </div>
     {% else %}
-      <h1>{{ selected|map(attribute='name')|join(' + ') }}</h1>
+      <h1 class="set-names">
+        {% for s in selected %}
+          <a href="https://scryfall.com/sets/{{ s.code }}" target="_blank" rel="noopener" title="Open on Scryfall">{{ s.name }}</a>{% if not loop.last %} + {% endif %}
+        {% endfor %}
+      </h1>
 
       <div class="status">
         <p id="status" role="status">Checking {{ decks|length }} decks</p>

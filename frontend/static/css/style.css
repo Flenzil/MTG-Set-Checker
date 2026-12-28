@@ -188,14 +188,57 @@ input[type="checkbox"] {
 }
 
 .set {
+  display: flex;
+}
+
+.set label {
+  flex: 1;
   display: grid;
   grid-template-columns: 18px 22px minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
-  padding: 9px 8px;
+  min-width: 0;
+  padding: 9px 4px 9px 8px;
   font-size: 0.9rem;
   line-height: 1.25;
   cursor: pointer;
+}
+
+/* Opens the set on Scryfall */
+.set a {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  color: inherit;
+  font-weight: bold;
+  text-decoration: none;
+}
+
+.set a:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.set:has(:checked) a:hover {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.set a:focus-visible {
+  outline-color: currentColor;
+  outline-offset: -3px;
+}
+
+.set-names a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.set-names a:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 4px;
 }
 
 .set img {
@@ -225,7 +268,7 @@ input[type="checkbox"] {
   accent-color: var(--paper);
 }
 
-.set:has(:focus-visible) {
+.set:has(input:focus-visible) {
   outline: 3px solid var(--ink);
   outline-offset: -3px;
 }
