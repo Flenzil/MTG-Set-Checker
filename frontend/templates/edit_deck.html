@@ -42,7 +42,10 @@
 <main class="page">
   <div class="page-title">
     <div class="deck-title">
-      <h1>{{ original or 'New deck' }}</h1>
+      <div>
+        <h1>{{ original or 'New deck' }}</h1>
+        {% if not show_details %}<p class="deck-id" data-until="details">{{ 'Archidekt deck ' ~ values.archidekt if values.archidekt else 'No Archidekt deck' }}</p>{% endif %}
+      </div>
       {% if not show_details %}<span data-until="details">{{ pencil('details', 'Edit the name and Archidekt deck') }}</span>{% endif %}
     </div>
     <div class="editor-actions">

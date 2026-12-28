@@ -1175,6 +1175,16 @@ summary + .section-body {
   border-color: var(--ink);
 }
 
+.deck-title:has(.pencil) {
+  align-items: center;
+}
+
+.deck-id {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
 .editor .theme {
   align-items: center;
   margin-bottom: 0;
