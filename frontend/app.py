@@ -39,6 +39,7 @@ def index():
     except checker.ScryfallError as e:
         sets, error = [], str(e)
 
+    decks = checker.load_decks()
     codes = set(request.args.getlist('set'))
     selected = [s for s in sets if s['code'] in codes]
 
@@ -47,7 +48,8 @@ def index():
         sets=sets,
         selected=selected,
         selected_codes=[s['code'] for s in selected],
-        decks={name: archidekt_id(deck) for name, deck in checker.load_decks().items()},
+        decks={name: archidekt_id(deck) for name, deck in decks.items()},
+        colours={name: deck_form.colours(deck) for name, deck in decks.items()},
         extra_types=EXTRA_SET_TYPES,
         error=error,
     )
@@ -77,6 +79,7 @@ def decks():
         {
             'name': name,
             'query': checker.get_query(deck),
+            'colours': deck_form.colours(deck),
             'archidekt': archidekt_id(deck),
             'misspelled': tags.misspelled(deck, HEADERS),
         }

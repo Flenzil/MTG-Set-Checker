@@ -1,0 +1,8 @@
+{# A block of each of a deck's colours #}
+{% macro colour_strip(colours) %}
+  {% if colours %}
+    <span class="colour-strip" role="img" aria-label="{{ colours|join(', ') }}">
+      {% for colour in colours %}<span style="background: var(--{{ colour|lower }})"></span>{% endfor %}
+    </span>
+  {% endif %}
+{% endmacro %}

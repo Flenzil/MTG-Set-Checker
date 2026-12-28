@@ -351,6 +351,32 @@ progress::-moz-progress-bar {
   content: "-";
 }
 
+.colour-strip {
+  display: flex;
+  flex: none;
+}
+
+.colour-strip span {
+  flex: 1;
+}
+
+.deck .colour-strip {
+  align-self: center;
+  border: 3px solid var(--ink);
+}
+
+.deck .colour-strip span {
+  width: 12px;
+  height: 18px;
+}
+
+.deck-row .colour-strip {
+  flex-direction: column;
+  align-self: stretch;
+  width: 21px;
+  border-right: 3px solid var(--ink);
+}
+
 .deck summary:hover h2 {
   text-decoration: underline;
   text-decoration-thickness: 3px;

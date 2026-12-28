@@ -2,6 +2,7 @@ import unittest
 
 from werkzeug.datastructures import MultiDict
 
+from src import deck_form
 from src.deck_form import add_rule, blank_values, deck_from_values, values_from_deck, values_from_request
 from src.deck_store import DeckError
 
@@ -80,6 +81,12 @@ class DeckFormTest(unittest.TestCase):
         self.assertIsNone(deck_from_values(values_from_request(MultiDict())))
         with self.assertRaisesRegex(DeckError, 'line 2'):
             deck_from_values(values_from_request(MultiDict({'mode': 'yaml', 'yaml': 'a: b\nc: d: e'})))
+
+    def test_colours(self):
+        self.assertEqual(deck_form.colours({'commander': 'selesnya', 'type': 'elf'}), ['White', 'Green'])
+        self.assertEqual(deck_form.colours({'commander': 'c'}), ['Colourless'])
+        for deck in ['commander:red t:elf', {'type': 'elf'}, {'commander': '>=red'}, ['elf']]:
+            self.assertEqual(deck_form.colours(deck), [])
 
 
 if __name__ == '__main__':

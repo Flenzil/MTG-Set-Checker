@@ -125,6 +125,12 @@ def parse_archidekt(text: str) -> int:
     return int(match[1])
 
 
+def colours(deck) -> list[str]:
+    """The names of a deck's colours, or nothing if it doesn't clearly say."""
+    letters = _colour_letters(deck.get('commander', '')) if isinstance(deck, dict) else None
+    return [name for letter, name in COLOURS if letter in (letters or '')]
+
+
 def _rules_from_values(values: dict):
     if values['mode'] == 'search':
         return ' '.join(values['search'].split()) or None
