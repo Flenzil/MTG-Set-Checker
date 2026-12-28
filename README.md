@@ -17,6 +17,7 @@ pip install -r requirements.txt
 1. Start the app with `python -m frontend.app` and open http://127.0.0.1:5000.
 2. Add your decks on the Decks page. They are saved to deck_queries.yaml, which is not part of the repository. deck_queries.example.yaml shows what it can contain.
 3. Tick the sets you are interested in and click "Check sets". Tokens, promos and other extras are hidden from the list until you tick "Show tokens, promos & extras". The arrow next to a set opens it on Scryfall.
+   To check only some of your decks, open "Decks" under the list of sets and tick them. With none ticked, they are all checked.
 4. Each deck fills in with its relevant cards as they arrive. Card images link to the corresponding Scryfall page in a new tab. The selected sets are part of the URL, so results can be bookmarked. Going to another page and back with the "Sets" link keeps your place, including selected cards; the "MTG Set Checker" title starts afresh.
 5. Tick "Select" on cards you want to keep. Each deck builds a list of its selected cards, which you can copy and paste into Archidekt's deck editor.
 

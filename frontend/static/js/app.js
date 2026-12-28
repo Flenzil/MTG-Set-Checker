@@ -22,11 +22,17 @@ function filterSets() {
   $('no-sets').hidden = visible > 0;
 }
 
+/* Decks to check, which is all of them if none are ticked */
+const deckBoxes = [...document.querySelectorAll('#deck-choices input')];
+const tickedDecks = () => deckBoxes.filter((box) => box.checked);
+
 function updateActions() {
   const count = setRows.filter((row) => checkbox(row).checked).length;
   $('submit').disabled = count === 0;
   $('submit').textContent = count ? `Check ${plural(count, 'set')}` : 'Check sets';
-  $('clear').disabled = count === 0;
+  const decks = tickedDecks().length;
+  if (deckBoxes.length) $('deck-count').textContent = decks ? `${decks} of ${deckBoxes.length}` : `all ${deckBoxes.length}`;
+  $('clear').disabled = count === 0 && decks === 0;
 }
 
 $('set-filter').addEventListener('input', filterSets);
@@ -35,8 +41,10 @@ $('set-filter').addEventListener('keydown', (event) => {
 });
 $('show-extras').addEventListener('change', filterSets);
 $('set-list').addEventListener('change', updateActions);
+$('deck-choices')?.addEventListener('change', updateActions);
 $('clear').addEventListener('click', () => {
   for (const row of setRows) checkbox(row).checked = false;
+  for (const box of deckBoxes) box.checked = false;
   filterSets();
   updateActions();
 });
@@ -45,6 +53,10 @@ if (previous) {
   $('set-filter').value = previous.filter;
   $('show-extras').checked = previous.extras;
   for (const row of setRows) checkbox(row).checked = previous.sets.includes(checkbox(row).value);
+  if (previous.decks) {
+    for (const box of deckBoxes) box.checked = previous.decks.includes(box.value);
+    if (deckBoxes.length) $('deck-picker').open = previous.decksOpen;
+  }
 }
 filterSets();
 updateActions();
@@ -161,6 +173,8 @@ window.addEventListener('pagehide', () => {
     filter: $('set-filter').value,
     extras: $('show-extras').checked,
     sets: setRows.map(checkbox).filter((box) => box.checked).map((box) => box.value),
+    decks: tickedDecks().map((box) => box.value),
+    decksOpen: Boolean($('deck-picker')?.open),
     listScroll: $('set-list').scrollTop,
     scroll: window.scrollY,
     cards,

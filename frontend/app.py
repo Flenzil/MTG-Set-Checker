@@ -42,13 +42,17 @@ def index():
     decks = checker.load_decks()
     codes = set(request.args.getlist('set'))
     selected = [s for s in sets if s['code'] in codes]
+    chosen = [name for name in request.args.getlist('deck') if name in decks]
 
     return render_template(
         'index.html',
         sets=sets,
         selected=selected,
         selected_codes=[s['code'] for s in selected],
-        decks={name: archidekt_id(deck) for name, deck in decks.items()},
+        deck_names=list(decks),
+        chosen=chosen,
+        # Every deck is checked unless some are chosen
+        decks={name: archidekt_id(deck) for name, deck in decks.items() if name in chosen or not chosen},
         colours={name: deck_form.colours(deck) for name, deck in decks.items()},
         extra_types=EXTRA_SET_TYPES,
         error=error,

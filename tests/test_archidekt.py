@@ -99,6 +99,15 @@ class ArchidektTest(unittest.TestCase):
         self.assertEqual(page.count('https://archidekt.com/decks/'), 2)  # by its name, and by the selected cards
         self.assertIn('https://archidekt.com/decks/1"', page)
 
+    def test_choosing_decks_to_check(self):
+        sets = [{'name': 'X', 'code': 'x', 'icon': '', 'type': 'core', 'released': ''}]
+        with patch.object(checker, 'get_sets', return_value=sets):
+            for query, checked in [('', 2), ('&deck=Elves', 1), ('&deck=Elves&deck=Gone', 1), ('&deck=Gone', 2)]:
+                with self.subTest(query):
+                    page = self.client.get(f'/?set=x{query}').text
+                    self.assertEqual(page.count('<details class="deck"'), checked)
+                    self.assertEqual(page.count('name="deck"'), 2)  # they can all still be chosen
+
     def test_cards_in_deck(self):
         deck = {
             'name': 'Elves',

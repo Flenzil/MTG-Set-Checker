@@ -31,6 +31,17 @@
       <p id="no-sets" hidden>No sets match.</p>
     </div>
 
+    {% if deck_names %}
+      <details class="deck-picker" id="deck-picker" {% if chosen %}open{% endif %}>
+        <summary>Decks: <span id="deck-count">{{ chosen|length or 'all' }}</span></summary>
+        <div class="deck-choices" id="deck-choices" role="group" aria-label="Decks to check">
+          {% for name in deck_names %}
+            <label><input type="checkbox" name="deck" value="{{ name }}" autocomplete="off" {% if name in chosen %}checked{% endif %}> {{ name }}</label>
+          {% endfor %}
+        </div>
+      </details>
+    {% endif %}
+
     <div class="picker-actions">
       <button type="submit" id="submit">Check sets</button>
       <button type="button" id="clear" class="secondary">Clear</button>
@@ -43,7 +54,7 @@
         <h1>The set list didn't load</h1>
         <p>{{ error }} Wait a minute, then reload the page.</p>
       </div>
-    {% elif not decks %}
+    {% elif not deck_names %}
     <div class="notice">
       <h1>Add your first deck</h1>
       <p>Tell the checker what each deck is looking for, then come back to check a set. <a href="{{ url_for('decks') }}">Go to Decks</a></p>
@@ -51,7 +62,8 @@
   {% elif not selected %}
       <div class="notice">
         <h1>Pick a set to check</h1>
-        <p>Tick one or more sets to see which of their new cards suit your {{ decks|length }} decks.</p>
+        <p>Tick one or more sets to see which of their new cards suit your decks. To check only some of your decks, tick them under Decks.</p>
+        <p>To see everything that suits one deck, use “All matches” on the <a href="{{ url_for('decks') }}">Decks page</a>.</p>
       </div>
     {% else %}
       <h1 class="set-names">
@@ -61,7 +73,7 @@
       </h1>
 
       <div class="status">
-        <p id="status" role="status">Checking {{ decks|length }} decks</p>
+        <p id="status" role="status">Checking {{ decks|length }} {{ 'deck' if decks|length == 1 else 'decks' }}</p>
         <progress id="progress" max="{{ decks|length }}" value="0" aria-label="Decks checked"></progress>
       </div>
 
