@@ -404,15 +404,18 @@ progress::-moz-progress-bar {
 
 /* In the margin, outside the list's border */
 .deck-list:has(.colour-strip) {
-  margin-left: 30px;
+  margin-left: 18px;
 }
 
 .deck-row .colour-strip {
   position: absolute;
-  inset: 3px auto 3px -33px;
+  inset: -3px auto 0 -21px; /* reaches over the borders, so the strips join up */
   flex-direction: column;
-  width: 22px;
-  border: 3px solid var(--ink);
+  width: 18px;
+}
+
+.deck-row:last-child .colour-strip {
+  bottom: -3px;
 }
 
 .deck summary:hover h2 {
