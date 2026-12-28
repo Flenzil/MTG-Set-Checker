@@ -99,6 +99,25 @@ class DeckFormTest(unittest.TestCase):
             with self.subTest(text), self.assertRaises(DeckError):
                 deck_form.add_to_search(text, 'otag', 'mill')
 
+    def test_add_exclusions(self):
+        for before, after in [
+            ('t:elf', 't:elf -type:wall'),
+            ('id:g (t:elf or o:elf) -mv>6', 'id:g (t:elf or o:elf) -mv>6 -type:wall'),
+            ('t:elf or o:elf', '(t:elf or o:elf) -type:wall'),
+            ('t:elf -type:wall', 't:elf -type:wall'),
+        ]:
+            with self.subTest(before):
+                self.assertEqual(deck_form.exclude_from_search(before, 'type', 'wall'), after)
+        self.assertEqual(deck_form.exclude_from_search('t:elf', 'mv', '>=6'), 't:elf -mv>=6')
+
+        def excluded(text):
+            return add_rule(blank_values() | {'yaml': text}, 'type', 'wall', exclude=True)
+
+        self.assertEqual(excluded('type: elf'), 'type: elf\nexclude:\n  type: wall')
+        self.assertEqual(excluded('exclude:\n  type: elf\n'), 'exclude:\n  type:\n    - elf\n    - wall')
+        with self.assertRaises(DeckError):
+            excluded('exclude: elf')
+
     def test_searches_that_fit_the_form(self):
         for text, deck in [
             ('commander:green (type:elf or otag:mill) -type:wall',

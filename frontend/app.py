@@ -219,13 +219,15 @@ def form_problem():
 def add_rule():
     """Add a suggested rule to the submitted search or YAML."""
     field, value = request.form.get('rule-field'), request.form.get('rule-value')
-    if field not in ('type', 'otag') or not value:
+    exclude = request.form.get('rule-part') == 'exclude'
+    if field not in [name for name, _, _ in deck_form.FIELDS] or not value:
         return jsonify(error='Unknown rule.'), 400
     try:
         values = deck_form.values_from_request(request.form)
         if values['mode'] == 'search':
-            return jsonify(text=deck_form.add_to_search(values['search'], field, value))
-        return jsonify(text=deck_form.add_rule(values, field, value))
+            add = deck_form.exclude_from_search if exclude else deck_form.add_to_search
+            return jsonify(text=add(values['search'], field, value))
+        return jsonify(text=deck_form.add_rule(values, field, value, exclude))
     except deck_store.DeckError as e:
         return jsonify(error=str(e)), 400
 

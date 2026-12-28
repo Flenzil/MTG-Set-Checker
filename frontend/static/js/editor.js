@@ -237,21 +237,25 @@ const lines = (name) => field(name).value.split('\n').map((line) => line.trim().
 
 /* Whether a rule is already in the view being edited */
 function hasRule(name, value) {
-  if (mode !== 'form') return field(mode).value.toLowerCase().split(/[^\w-]+/).includes(value);
+  if (mode !== 'form') {
+    const text = field(mode).value.toLowerCase();
+    return /^[\w-]+$/.test(value) ? text.split(/[^\w-]+/).includes(value) : text.includes(value);
+  }
   return lines(`match-${name}`).includes(value) || lines(`exclude-${name}`).includes(value);
 }
 
-async function addRule(name, value) {
-  const box = field(mode === 'form' ? `match-${name}` : mode);
+async function addRule(name, value, part = 'match') {
+  const box = field(mode === 'form' ? `${part}-${name}` : mode);
   if (mode !== 'form') {
     const body = new FormData(editor);
     body.set('rule-field', name);
     body.set('rule-value', value);
+    body.set('rule-part', part);
     const response = await fetch(editor.dataset.addRule, { method: 'POST', body });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error);
     box.value = data.text;
-  } else if (!lines(`match-${name}`).includes(value)) {
+  } else if (!lines(`${part}-${name}`).includes(value.toLowerCase())) {
     box.value = [box.value.trimEnd(), value].filter(Boolean).join('\n');
   }
   box.dispatchEvent(new Event('input', { bubbles: true }));

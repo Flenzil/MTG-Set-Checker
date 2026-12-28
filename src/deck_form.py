@@ -101,16 +101,19 @@ def deck_from_values(values: dict):
     return {'archidekt': archidekt_id, **rules}
 
 
-def add_rule(values: dict, field: str, value: str) -> str:
-    """The values' YAML with another alternative for cards to match."""
+def add_rule(values: dict, field: str, value: str, exclude: bool = False) -> str:
+    """The values' YAML with another alternative for cards to match, or another kind of card to exclude."""
     rules = _rules_from_values(values | {'mode': 'yaml'}) or {}
     if not isinstance(rules, dict) or 'search' in rules:
         raise deck_store.DeckError("Suggestions can't be added to a plain search.")
 
-    existing = _as_list(rules.get(field) or [])
-    if value not in existing:
-        existing = [*existing, value]
-    rule = existing if len(existing) > 1 else existing[0]
+    if exclude:
+        excluded = rules.get('exclude') or {}
+        if not isinstance(excluded, dict):
+            raise deck_store.DeckError("The deck's exclude rules need to be fields for this to be added.")
+        return deck_store.dump(rules | {'exclude': excluded | {field: _with_value(excluded, field, value)}})
+
+    rule = _with_value(rules, field, value)
     if field in rules:
         return deck_store.dump(rules | {field: rule})
 
@@ -119,6 +122,15 @@ def add_rule(values: dict, field: str, value: str) -> str:
     before = {k: v for k, v in rules.items() if k not in nested}
     after = {k: v for k, v in rules.items() if k in nested}
     return deck_store.dump({**before, field: rule, **after})
+
+
+def _with_value(node: dict, field: str, value: str):
+    """A field's value with another one added."""
+    value = int(value) if value.isdecimal() else value
+    existing = _as_list(node.get(field) or [])
+    if value not in existing:
+        existing = [*existing, value]
+    return existing if len(existing) > 1 else existing[0]
 
 
 def keep_fields(deck, previous):
@@ -187,7 +199,7 @@ def add_to_search(text: str, field: str, value: str) -> str:
     It's added next to what the search already looks for, so that colours and
     exclusions apply to it too: 'id:g t:elf' becomes 'id:g (t:elf or otag:mill)'.
     """
-    rule = f'{field}:{checker.encapsulate_string(value)}'
+    rule = _search_rule(field, value)
     terms = deck_store.search_terms(text)
     if any(term.lower() == 'or' for term in terms):
         # Each side of an 'or' has its own constraints, so keep the ones they share
@@ -219,6 +231,22 @@ def add_to_search(text: str, field: str, value: str) -> str:
     at = terms.index(wanted[0])
     rest = [term for term in terms[at:] if _is_constraint(term)]
     return ' '.join([*terms[:at], group, *rest])
+
+
+def exclude_from_search(text: str, field: str, value: str) -> str:
+    """A Scryfall search that also leaves out cards that match a rule."""
+    rule = f'-{_search_rule(field, value)}'
+    terms = deck_store.search_terms(text)
+    if rule in terms:
+        return text
+    if any(term.lower() == 'or' for term in terms):
+        # Otherwise it would only apply to the last alternative
+        return f'({" ".join(terms)}) {rule}'
+    return ' '.join([*terms, rule])
+
+
+def _search_rule(field: str, value: str) -> str:
+    return f'{field}{checker.operator(value)}{checker.encapsulate_string(value)}'
 
 
 def _is_constraint(term: str) -> bool:
