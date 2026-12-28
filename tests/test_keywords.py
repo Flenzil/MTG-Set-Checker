@@ -49,6 +49,10 @@ class KeywordsTest(unittest.TestCase):
         self.assertEqual(names('strike'), ['double strike', 'first strike'])
         self.assertEqual(names('First-S'), ['first strike'])
         self.assertEqual(names('fall'), ['landfall'])
+        self.assertEqual(names('land-'), [])
+        for text in ['first ', 'first-', 'First-S']:
+            self.assertEqual(names(text), ['first strike'])
+        self.assertEqual(names('jump-'), ['jump-start'])
         self.assertEqual(names('!'), [])
 
     def test_descriptions(self):

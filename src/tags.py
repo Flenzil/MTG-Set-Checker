@@ -33,9 +33,12 @@ def exists(tag: str, headers: dict) -> bool:
 
 def search(text: str, headers: dict) -> list[dict]:
     """Tags to suggest for one that's partly typed: best matches first, then the most used."""
+    ends_word = text.endswith(('-', ' '))
     text = slug(text)
     if not text:
         return []
+    if ends_word:
+        text += '-'  # so 'counter-' doesn't match 'counterspell'
 
     def rank(name):
         if name == text:

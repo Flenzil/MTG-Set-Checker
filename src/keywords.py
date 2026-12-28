@@ -29,6 +29,10 @@ def simplify(keyword: str) -> str:
     return re.sub(r'[^a-z0-9]', '', keyword.lower())
 
 
+def _dashed(keyword: str) -> str:
+    return re.sub(r'[^a-z0-9]+', '-', keyword.lower()).strip('-')
+
+
 def load(headers: dict) -> list[str]:
     return _record.load(headers)
 
@@ -40,11 +44,15 @@ def exists(keyword: str, headers: dict) -> bool:
 
 def search(text: str, headers: dict) -> list[dict]:
     """Keywords to suggest for one that's partly typed, best matches first."""
+    # So 'land-' doesn't match 'landfall'
+    ended_words = f'-{_dashed(text)}-' if text.endswith(('-', ' ')) else ''
     text = simplify(text)
     if not text:
         return []
 
     def rank(keyword):
+        if ended_words not in f'-{_dashed(keyword)}':
+            return None
         name = simplify(keyword)
         if name == text:
             return 0

@@ -106,6 +106,9 @@ class TagsTest(unittest.TestCase):
         self.assertEqual(names('mill'), ['mill', 'mill-opponent', 'mill-self'])
         self.assertEqual(names('Mill S'), ['mill-self'])
         self.assertEqual(names('self'), ['mill-self'])
+        self.assertEqual(names('mill-'), ['mill-opponent', 'mill-self'])
+        self.assertEqual(names('mil-'), [])
+        self.assertEqual(names('+1/+1 '), ['gains-pp-counters'])
         self.assertEqual(names('+1/+1'), ['gains-pp-counters'])
         self.assertEqual(names('gets big'), ['gains-pp-counters'])  # by its other name
         self.assertEqual(names('pponent'), ['mill-opponent'])
