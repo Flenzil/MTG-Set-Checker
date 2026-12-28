@@ -202,8 +202,9 @@ function addAutocomplete(boxes, urls, onChoose) {
   for (const each of boxes) {
     each.setAttribute('aria-autocomplete', 'list');
     each.setAttribute('aria-controls', list.id);
-    each.addEventListener('input', () => {
-      if (choosing) return;
+    each.addEventListener('input', (event) => {
+      // Only for typing, not text that the page adds
+      if (choosing || !event.isTrusted) return;
       box = each;
       suggest();
     });
