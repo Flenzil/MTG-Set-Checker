@@ -770,10 +770,6 @@ progress::-moz-progress-bar {
   overflow-wrap: anywhere;
 }
 
-.fields + .warnings {
-  margin: 16px 0 0;
-}
-
 .warnings li {
   display: flex;
   flex-wrap: wrap;
@@ -1241,14 +1237,88 @@ summary + .section-body {
   grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
 }
 
-.section .fields {
-  grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+/* Each kind of rule has a row */
+.rule-row {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 4px 16px;
+  padding: 8px 0;
 }
 
-/* As tall as what's in them */
-.section .fields textarea {
-  min-height: 4.4rem;
-  field-sizing: content;
+.rule-row + .rule-row {
+  border-top: 2px dashed var(--ink);
+}
+
+.rule-row h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.rules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  cursor: text;
+}
+
+.rules li {
+  display: flex;
+  max-width: 100%;
+}
+
+.rules [data-rule] {
+  border: 2px solid var(--ink);
+}
+
+.rules .misspelled {
+  background: var(--warning);
+}
+
+.rules li button {
+  min-width: 0;
+  padding: 3px 4px 3px 10px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-size: 0.9rem;
+  font-weight: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.rules li button + button {
+  flex: none;
+  padding: 3px 8px;
+  font-weight: bold;
+}
+
+.rules li button:hover:not(:disabled) {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.rules .rule-entry {
+  flex: 1 1 200px;
+}
+
+.rule-entry input {
+  padding: 5px 4px;
+  border: 0;
+  background: none;
+  font-size: 0.9rem;
+}
+
+.rule-entry input:focus {
+  outline: 0;
+  box-shadow: 0 2px var(--ink);
+}
+
+.rule-rows + .warnings {
+  margin: 8px 0 0;
 }
 
 .hint {
@@ -1507,6 +1577,10 @@ button.delete:hover:not(:disabled) {
 
   .section-note {
     flex: none;
+  }
+
+  .rule-row {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .save-bar > * {

@@ -5,18 +5,22 @@
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/tooltip.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/autocomplete.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/rule_list.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/editor.js') }}" defer></script>
 {% if ai_available %}<script src="{{ url_for('static', filename='js/ai.js') }}" defer></script>{% endif %}
 {% endblock %}
 
 {% macro field_inputs(part) %}
-  <div class="fields">
+  <div class="rule-rows">
     {% for field, label, example in fields %}
-      <label class="field">
-        <span>{{ label }}</span>
-        <textarea name="{{ part }}-{{ field }}" rows="2" spellcheck="false" {% if part == 'match' %}placeholder="{{ example }}"{% endif %}>
+      <div class="rule-row">
+        <h3>{{ label }}</h3>
+        <textarea name="{{ part }}-{{ field }}" hidden>
 {{ values[part][field] }}</textarea>
-      </label>
+        <ul class="rules">
+          <li class="rule-entry"><input type="text" name="new-{{ part }}-{{ field }}" aria-label="{{ label }}" placeholder="+ Add" data-example="{{ example }}" autocomplete="off" spellcheck="false"></li>
+        </ul>
+      </div>
     {% endfor %}
   </div>
   <ul class="warnings spelling" data-box="{{ part }}" aria-live="polite" hidden></ul>
@@ -104,12 +108,10 @@
       {% endcall %}
 
       {% call section('match', 'Show cards matching any of these', true) %}
-        <p class="hint">One per line.</p>
         {{ field_inputs('match') }}
       {% endcall %}
 
       {% call section('exclude', 'Never show cards matching any of these', false) %}
-        <p class="hint">One per line.</p>
         {{ field_inputs('exclude') }}
       {% endcall %}
     </div>

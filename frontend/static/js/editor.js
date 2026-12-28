@@ -396,7 +396,12 @@ async function checkSpelling() {
     const boxFor = (item) => field(inForm ? `${part}-${item.field}` : part);
     const isShown = mode === (inForm ? 'form' : part);
     const found = isShown ? misspelled.filter((item) => findTerms(boxFor(item), item.field, item.text).length) : [];
-    if (found.length && inForm) list.closest('details').open = true;
+    if (inForm) {
+      if (found.length) list.closest('details').open = true;
+      for (const [name, rules] of ruleLists) {
+        if (name.startsWith(`${part}-`)) rules.flag(found.filter((item) => name === `${part}-${item.field}`).map((item) => item.text));
+      }
+    }
     showWarnings(list, [], found, (item) => {
       const box = boxFor(item);
       for (const term of findTerms(box, item.field, item.text).reverse()) {
@@ -408,7 +413,7 @@ async function checkSpelling() {
   }
 }
 
-const checkedBoxes = ['match-otag', 'exclude-otag', 'match-art', 'exclude-art', 'match-keyword', 'exclude-keyword', 'search', 'yaml'].map(field);
+const checkedBoxes = [field('search'), field('yaml')];
 editor.addEventListener('input', (event) => {
   const finishesLine = ['insertLineBreak', 'insertFromPaste'].includes(event.inputType);
   if (finishesLine && checkedBoxes.includes(event.target)) checkSpelling();
@@ -418,14 +423,26 @@ editor.addEventListener('change', (event) => {
   if (checkedBoxes.includes(event.target)) checkSpelling();
 });
 
-const suggestedBoxes = ['match-type', 'exclude-type', 'match-name', 'exclude-name'].map(field);
-addAutocomplete([...checkedBoxes, ...suggestedBoxes], {
+const ruleLists = new Map([...editor.querySelectorAll('.rule-row')].map((row) => [
+  row.querySelector('textarea').name,
+  addRuleList(row, () => {
+    closeCompletions();
+    checkSpelling();
+  }),
+]));
+
+const completed = {
   otag: editor.dataset.searchOtag,
   art: editor.dataset.searchArt,
   keyword: editor.dataset.searchKeyword,
   type: editor.dataset.searchType,
   name: editor.dataset.searchName,
-}, checkSpelling);
+};
+const entries = new Map([...ruleLists].filter(([name]) => name.split('-')[1] in completed).map(([, list]) => [list.entry, list]));
+const closeCompletions = addAutocomplete([...checkedBoxes, ...entries.keys()], completed, (box) => {
+  if (entries.has(box)) entries.get(box).finish();
+  else checkSpelling();
+});
 
 /* Preview */
 const preview = document.getElementById('preview-results');

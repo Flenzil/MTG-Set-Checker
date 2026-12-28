@@ -158,7 +158,7 @@ function addAutocomplete(boxes, urls, onChoose) {
       box.dispatchEvent(new Event('input', { bubbles: true }));
     }
     choosing = false;
-    onChoose();
+    onChoose(box);
   }
 
   async function suggest() {
@@ -248,4 +248,5 @@ function addAutocomplete(boxes, urls, onChoose) {
   const follow = (event) => { if (!list.hidden && event.target !== list) place(); };
   window.addEventListener('scroll', follow, { capture: true, passive: true });
   window.addEventListener('resize', follow);
+  return close;
 }
