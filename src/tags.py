@@ -13,6 +13,7 @@ from src.record import BASE_DIR, Record
 # Written for the tags that Scryfall doesn't describe
 DESCRIPTIONS_FILE = os.path.join(BASE_DIR, 'tag_descriptions.json')
 
+
 def slug(tag: str) -> str:
     """Write a tag's name the way searches do: 'gains +1/+1 counters' is 'gains-pp-counters'."""
     tag = tag.lower().replace('+1/+1', 'pp').replace('-1/-1', 'mm').replace("'", '')
@@ -70,24 +71,6 @@ def closest(tag: str, headers: dict) -> str | None:
     """The most similar tag, for fixing typos."""
     matches = difflib.get_close_matches(slug(tag), _names(load(headers)), n=1, cutoff=0.8)
     return matches[0] if matches else None
-
-
-def misspelled(deck: dict | str, headers: dict) -> list[dict]:
-    """The tags in a deck's query that don't exist, with corrections. Scryfall ignores them silently."""
-    if not load(headers):
-        return []  # with no record, each tag would need its own search
-
-    found = []
-    for tag in checker.find_tags(deck):
-        try:
-            if exists(tag, headers):
-                continue
-        except checker.ScryfallError:
-            continue  # can't be sure, so say nothing
-        suggestion = closest(tag, headers)
-        advice = f'Did you mean "{suggestion}"?' if suggestion else 'Check its spelling.'
-        found.append({'tag': tag, 'suggestion': suggestion, 'message': f'No cards have the tag "{tag}". {advice}'})
-    return found
 
 
 def _names(tags: dict[str, dict]) -> set[str]:

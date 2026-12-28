@@ -9,7 +9,7 @@ import requests
 
 from frontend.app import app
 from src import mtg_set_checker as checker
-from src import tags
+from src import spelling, tags
 
 
 def record(id, label, cards=(), children=(), aliases=()):
@@ -122,9 +122,9 @@ class TagsTest(unittest.TestCase):
     def test_misspelled_tags_are_flagged(self):
         deck = {'otag': ['mill', 'mill-slef', 'vehicle']}
         found = [
-            {'tag': 'mill-slef', 'suggestion': 'mill-self',
+            {'field': 'otag', 'text': 'mill-slef', 'suggestion': 'mill-self',
              'message': 'No cards have the tag "mill-slef". Did you mean "mill-self"?'},
-            {'tag': 'vehicle', 'suggestion': None, 'message': 'No cards have the tag "vehicle". Check its spelling.'},
+            {'field': 'otag', 'text': 'vehicle', 'suggestion': None, 'message': 'No cards have the tag "vehicle". Check its spelling.'},
         ]
         client = app.test_client()
         with (
@@ -142,7 +142,7 @@ class TagsTest(unittest.TestCase):
                 ({'mode': 'form'}, []),
                 ({'mode': 'yaml', 'yaml': 'otag: mill-slef: x'}, []),
             ]:
-                self.assertEqual(client.post('/decks/check-tags', data=data).json, expected)
+                self.assertEqual(client.post('/decks/check-spelling', data=data).json, expected)
 
             checker.tag_exists.side_effect = checker.RateLimited(5)
             self.assertEqual(client.get('/decks').status_code, 200)
@@ -155,15 +155,15 @@ class TagsTest(unittest.TestCase):
         client = app.test_client()
         with patch.object(checker, 'DECKS_FILE', path):
             for name, tag in [('Gone', 'mill-slef'), ('Other', 'mlil-slef'), ('Other', 'vehicle')]:
-                self.assertEqual(client.post('/decks/fix-tag', data={'name': name, 'tag': tag}).status_code, 400)
+                self.assertEqual(client.post('/decks/fix-spelling', data={'name': name, 'field': 'otag', 'text': tag}).status_code, 400)
             for name in ['mill-slef deck', 'Other']:
-                self.assertEqual(client.post('/decks/fix-tag', data={'name': name, 'tag': 'mill-slef'}).status_code, 200)
+                self.assertEqual(client.post('/decks/fix-spelling', data={'name': name, 'field': 'otag', 'text': 'mill-slef'}).status_code, 200)
         with open(path) as f:
             self.assertEqual(f.read(), 'mill-slef deck:\n  # mine\n  otag:   [mill, mill-self]\n\nOther: otag:mill-self otag:mill-slef-x\n')
 
     def test_no_warnings_without_a_record(self):
         self.get.side_effect = requests.ConnectionError()
-        self.assertEqual(tags.misspelled({'otag': 'mill-slef'}, {}), [])
+        self.assertEqual(spelling.misspelled({'otag': 'mill-slef'}, {}), [])
         checker.tag_exists.assert_not_called()
 
 

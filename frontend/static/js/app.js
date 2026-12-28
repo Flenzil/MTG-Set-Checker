@@ -124,7 +124,7 @@ async function loadDecks() {
         section.querySelector('.cards').innerHTML = html;
         restoreCards(section);
         showWarnings(section.querySelector('.warnings'), warnings, misspelled,
-          ({ tag }, button) => fixSavedTag(section.dataset.name, tag, button));
+          (item, button) => fixSavedSpelling(section.dataset.name, item, button));
         showDeck(section, String(count));
       }
       if (count) {

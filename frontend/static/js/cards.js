@@ -5,22 +5,22 @@ document.addEventListener('click', (event) => {
   for (const img of button.closest('.card').querySelectorAll('img')) img.hidden = !img.hidden;
 });
 
-/* Show warnings about a query. Misspelled tags get a button that calls fix with the tag */
+/* Show warnings about a query. Misspellings with a correction get a button that calls fix with the item */
 function showWarnings(list, warnings, misspelled, fix) {
   const items = [
     ...warnings.map((message) => ({ message })),
     ...misspelled,
   ];
-  list.replaceChildren(...items.map(({ message, tag, suggestion }) => {
+  list.replaceChildren(...items.map((entry) => {
     const item = document.createElement('li');
     const text = document.createElement('span');
-    text.textContent = message;
+    text.textContent = entry.message;
     item.append(text);
-    if (suggestion) {
+    if (entry.suggestion) {
       const button = document.createElement('button');
       button.type = 'button';
       button.textContent = 'Fix spelling';
-      button.addEventListener('click', () => fix({ tag, suggestion }, button));
+      button.addEventListener('click', () => fix(entry, button));
       item.append(button);
     }
     return item;
@@ -28,11 +28,11 @@ function showWarnings(list, warnings, misspelled, fix) {
   list.hidden = items.length === 0;
 }
 
-/* Correct a tag in the deck file, then reload to show the result */
-async function fixSavedTag(name, tag, button) {
+/* Correct a tag or keyword in the deck file, then reload to show the result */
+async function fixSavedSpelling(name, { field, text }, button) {
   button.disabled = true;
   try {
-    const response = await fetch(document.body.dataset.fixTag, { method: 'POST', body: new URLSearchParams({ name, tag }) });
+    const response = await fetch(document.body.dataset.fixSpelling, { method: 'POST', body: new URLSearchParams({ name, field, text }) });
     if (!response.ok) throw new Error((await response.json()).error);
     location.reload();
   } catch (error) {
@@ -42,5 +42,5 @@ async function fixSavedTag(name, tag, button) {
 
 document.addEventListener('click', (event) => {
   const button = event.target.closest('[data-fix]');
-  if (button) fixSavedTag(button.dataset.deck, button.dataset.fix, button);
+  if (button) fixSavedSpelling(button.dataset.deck, { field: button.dataset.field, text: button.dataset.fix }, button);
 });

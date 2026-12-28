@@ -33,7 +33,7 @@
                 <li>
                   <span>{{ item.message }}</span>
                   {% if item.suggestion %}
-                    <button type="button" data-fix="{{ item.tag }}" data-deck="{{ deck.name }}">Fix spelling</button>
+                    <button type="button" data-fix="{{ item.text }}" data-field="{{ item.field }}" data-deck="{{ deck.name }}">Fix spelling</button>
                   {% endif %}
                 </li>
               {% endfor %}

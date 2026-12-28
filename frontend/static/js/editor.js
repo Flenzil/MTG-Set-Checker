@@ -197,16 +197,15 @@ suggestButton.addEventListener('click', suggestRules);
 // A new deck started from Archidekt has no rules yet, so offer some straight away
 if (!field('original').value && field('archidekt').value && mode === 'form') suggestRules();
 
-/* Spelling of tags, checked when a line is finished or a box is left */
+/* Spelling of tags and keywords, checked when a line is finished or a box is left */
 const spellingLists = [...editor.querySelectorAll('.spelling')];
-const wholeWord = (tag) => new RegExp(`(?<![\\w-])${tag.replace(/[^\w\s-]/g, '\\$&')}(?![\\w-])`, 'gi');
 let latestCheck = 0;
 
 async function checkSpelling() {
   const current = ++latestCheck;
   let misspelled;
   try {
-    const response = await fetch(editor.dataset.checkTags, { method: 'POST', body: new FormData(editor) });
+    const response = await fetch(editor.dataset.checkSpelling, { method: 'POST', body: new FormData(editor) });
     if (!response.ok) return;
     misspelled = await response.json();
   } catch {
@@ -215,27 +214,33 @@ async function checkSpelling() {
   if (current !== latestCheck) return;
 
   for (const list of spellingLists) {
-    const box = field(list.dataset.box);
-    const isShown = list.dataset.box === mode || (mode === 'form' && list.dataset.box.endsWith('-otag'));
-    const found = isShown ? misspelled.filter(({ tag }) => wholeWord(tag).test(box.value)) : [];
-    showWarnings(list, [], found, ({ tag, suggestion }) => {
-      box.value = box.value.replace(wholeWord(tag), suggestion);
+    const part = list.dataset.box; // match and exclude are in the form, search and yaml have a view each
+    const inForm = !field(part);
+    const boxFor = (item) => field(inForm ? `${part}-${item.field}` : part);
+    const isShown = mode === (inForm ? 'form' : part);
+    const found = isShown ? misspelled.filter((item) => findTerms(boxFor(item), item.field, item.text).length) : [];
+    showWarnings(list, [], found, (item) => {
+      const box = boxFor(item);
+      for (const term of findTerms(box, item.field, item.text).reverse()) {
+        box.setRangeText(term.write(item.suggestion), term.start, term.end);
+      }
       box.dispatchEvent(new Event('input', { bubbles: true }));
       checkSpelling();
     });
   }
 }
 
-const hasTags = (box) => /^(match-otag|exclude-otag|search|yaml)$/.test(box.name);
+const checkedBoxes = ['match-otag', 'exclude-otag', 'match-keyword', 'exclude-keyword', 'search', 'yaml'].map(field);
 editor.addEventListener('input', (event) => {
-  if (hasTags(event.target) && ['insertLineBreak', 'insertFromPaste'].includes(event.inputType)) checkSpelling();
+  const finishesLine = ['insertLineBreak', 'insertFromPaste'].includes(event.inputType);
+  if (finishesLine && checkedBoxes.includes(event.target)) checkSpelling();
 });
 // Fires on leaving a box that was edited
 editor.addEventListener('change', (event) => {
-  if (hasTags(event.target)) checkSpelling();
+  if (checkedBoxes.includes(event.target)) checkSpelling();
 });
 
-addAutocomplete(['match-otag', 'exclude-otag', 'search', 'yaml'].map(field), editor.dataset.searchTags, checkSpelling);
+addAutocomplete(checkedBoxes, { otag: editor.dataset.searchOtag, keyword: editor.dataset.searchKeyword }, checkSpelling);
 
 /* Preview */
 const preview = document.getElementById('preview-results');

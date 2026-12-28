@@ -51,9 +51,9 @@ function placeTooltipBeside(element) {
 
 const countCards = (count) => `${count.toLocaleString()} ${count === 1 ? 'card' : 'cards'}`;
 
-/* What to say about a tag */
+/* What to say about a tag or keyword. Only tags have a count */
 const aboutTag = ({ description, cards }) => [
-  description || 'Scryfall has no description of this tag.',
+  description || 'This has no description yet.',
   ...(cards ? [`${countCards(cards)} in Magic.`] : []),
 ];
 

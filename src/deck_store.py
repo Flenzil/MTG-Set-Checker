@@ -115,25 +115,52 @@ def _link(text: str, name: str, deck, archidekt_id: int) -> tuple[str, dict]:
     return text[:start.index] + line + text[start.index:], {'archidekt': archidekt_id, **deck}
 
 
-def replace_tag(name: str, tag: str, replacement: str) -> None:
-    """Change a tag in a deck, leaving the rest as it is written."""
+def replace_term(name: str, field: str, old: str, new: str) -> None:
+    """Change one of a deck's tags or keywords, leaving the rest as it is written."""
     text, decks = _read()
-    if name not in decks or tag not in checker.find_tags(decks[name]):
-        raise DeckError(f'{name} no longer has the tag "{tag}".')
+    if name not in decks or old not in checker.find_terms(decks[name], field):
+        raise DeckError(f'{name} no longer has "{old}".')
 
-    whole_word = re.compile(rf'(?<![\w-]){re.escape(tag)}(?![\w-])')
-
-    def replace(node):
+    def replace(node, key=None):
         if isinstance(node, dict):
-            return {key: replace(value) for key, value in node.items()}
+            return {key: replace(value, key) for key, value in node.items()}
         if isinstance(node, list):
-            return [replace(value) for value in node]
-        return whole_word.sub(replacement, node) if isinstance(node, str) else node
+            return [replace(value, key) for value in node]
+        return _replace_term(node, key, field, old, new) if isinstance(node, str) else node
 
-    start, end = _span(text, name)
-    first_line = text.index(':', start)  # the deck's name stays as it is
-    changed = whole_word.sub(replacement, text[first_line:end])
-    _write(text[:first_line] + changed + text[end:], decks | {name: replace(decks[name])})
+    edits = []
+
+    def find_edits(node, key=None):
+        if isinstance(node, yaml.MappingNode):
+            for key_node, value in node.value:
+                find_edits(value, key_node.value)
+        elif isinstance(node, yaml.SequenceNode):
+            for value in node.value:
+                find_edits(value, key)
+        elif node.style in ('"', "'"):
+            changed = _replace_term(node.value, key, field, old, new)
+            if changed != node.value:
+                quoted = json.dumps(changed, ensure_ascii=False) if node.style == '"' else changed.replace("'", "''")
+                edits.append((node, quoted if node.style == '"' else f"'{quoted}'"))
+        else:
+            edits.append((node, _replace_term(
+                text[node.start_mark.index:node.end_mark.index], key, field, old, new)))
+
+    root = yaml.compose(text, Loader=yaml.SafeLoader)
+    find_edits(next(value for key, value in root.value if key.value == str(name)))
+    for node, changed in reversed(edits):
+        text = text[:node.start_mark.index] + changed + text[node.end_mark.index:]
+    _write(text, decks | {name: replace(decks[name])})
+
+
+def _replace_term(text: str, key: str | None, field: str, old: str, new: str) -> str:
+    """Change a term in a value from the deck file. The value is either the term itself or a search."""
+    names = checker.TERM_NAMES[field]
+    if key in names:
+        return new if text == old else text
+    quoted = f'"{new}"' if re.search(r'[^\w-]', new) else new
+    term = re.compile(rf"""\b({'|'.join(names)}):(?:"{re.escape(old)}"|{re.escape(old)}(?![\w'!-]))""")
+    return term.sub(lambda match: f'{match[1]}:{quoted}', text)
 
 
 def delete_deck(name: str, opened_version: str) -> None:

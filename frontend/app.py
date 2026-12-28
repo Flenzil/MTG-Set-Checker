@@ -3,7 +3,7 @@ import os
 import re
 from urllib.parse import urlsplit
 
-from src import archidekt, config, deck_form, deck_store, suggestions, tags
+from src import archidekt, config, deck_form, deck_store, keywords, spelling, suggestions, tags
 from src import mtg_set_checker as checker
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -65,11 +65,14 @@ def deck():
         return jsonify(error='Unknown deck or no sets selected.'), 400
 
     result = checker.get_deck_cards(decks[name], codes, HEADERS)
+    misspelled = spelling.misspelled(decks[name], HEADERS)
+    reported = [f'unknown keyword “{item["text"].lower()}”' for item in misspelled if item['field'] == 'keyword']
     return jsonify(
         count=len(result['cards']),
         html=render_template('cards.html', cards=result['cards'], selectable=True),
-        warnings=result['warnings'],
-        misspelled=tags.misspelled(decks[name], HEADERS),
+        # Scryfall has its own warning for unknown keywords
+        warnings=[text for text in result['warnings'] if not any(r in text.lower() for r in reported)],
+        misspelled=misspelled,
     )
 
 
@@ -81,7 +84,7 @@ def decks():
             'query': checker.get_query(deck),
             'colours': deck_form.colours(deck),
             'archidekt': archidekt_id(deck),
-            'misspelled': tags.misspelled(deck, HEADERS),
+            'misspelled': spelling.misspelled(deck, HEADERS),
         }
         for name, deck in checker.load_decks().items()
     ]
@@ -188,27 +191,27 @@ def preview_deck():
     )
 
 
-@app.route('/decks/check-tags', methods=['POST'])
-def check_tags():
-    """The misspelled tags in a deck that is still being edited."""
+@app.route('/decks/check-spelling', methods=['POST'])
+def check_spelling():
+    """The misspelled tags and keywords in a deck that is still being edited."""
     values = deck_form.values_from_request(request.form) | {'archidekt': ''}
     try:
         deck = deck_form.deck_from_values(values)
         deck_store.check(deck)
     except deck_store.DeckError:
         return jsonify([])  # unfinished, which is reported on saving
-    return jsonify(tags.misspelled(deck, HEADERS))
+    return jsonify(spelling.misspelled(deck, HEADERS))
 
 
-@app.route('/decks/fix-tag', methods=['POST'])
-def fix_tag():
-    """Correct a misspelled tag in the deck file."""
-    name, tag = request.form.get('name', ''), request.form.get('tag', '')
-    suggestion = tags.closest(tag, HEADERS)
+@app.route('/decks/fix-spelling', methods=['POST'])
+def fix_spelling():
+    """Correct a misspelled tag or keyword in the deck file."""
+    name, field, text = (request.form.get(key, '') for key in ('name', 'field', 'text'))
+    suggestion = spelling.closest(field, text, HEADERS)
     if not suggestion:
-        return jsonify(error=f'There is no known correction for "{tag}".'), 400
+        return jsonify(error=f'There is no known correction for "{text}".'), 400
     try:
-        deck_store.replace_tag(name, tag, suggestion)
+        deck_store.replace_term(name, field, text, suggestion)
     except deck_store.DeckError as e:
         return jsonify(error=str(e)), 400
     return jsonify(fixed=suggestion)
@@ -225,6 +228,11 @@ def check_tag():
 @app.route('/tags/search')
 def search_tags():
     return jsonify(tags.search(request.args.get('q', ''), HEADERS))
+
+
+@app.route('/keywords/search')
+def search_keywords():
+    return jsonify(keywords.search(request.args.get('q', ''), HEADERS))
 
 
 @app.route('/archidekt')

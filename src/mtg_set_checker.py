@@ -18,6 +18,9 @@ CACHE_SECONDS = 60 * 60
 FILTERS = 'not:reprint not:token (legal:commander or date>today)'
 PREVIEW_CARDS = 20
 
+# Everything Scryfall calls the terms that we check the spelling of
+TERM_NAMES = {'otag': ('otag', 'oracletag', 'function'), 'keyword': ('keyword', 'kw')}
+
 _rate_lock = threading.Lock()
 _next_request = 0.0
 _blocked_until = 0.0
@@ -217,10 +220,11 @@ def preview_deck(deck: dict | str, headers: dict) -> dict:
     return result
 
 
-def find_tags(deck: dict | str) -> list[str]:
-    """The Scryfall tags used in a deck's query."""
-    tags = re.findall(r'\b(?:otag|oracletag|function):(?:"([^"]+)"|([\w-]+))', get_query(deck))
-    return list(dict.fromkeys(quoted or plain for quoted, plain in tags))
+def find_terms(deck: dict | str, field: str) -> list[str]:
+    """What a deck's query looks for in one of the TERM_NAMES."""
+    names = '|'.join(TERM_NAMES[field])
+    terms = re.findall(rf"\b(?:{names}):(?:\"([^\"]+)\"|([\w'!-]+))", get_query(deck))
+    return list(dict.fromkeys(quoted or plain for quoted, plain in terms))
 
 
 def tag_exists(tag: str, headers: dict) -> bool:

@@ -11,7 +11,7 @@
     <script src="{{ url_for('static', filename='js/cards.js') }}" defer></script>
     {% block scripts %}{% endblock %}
   </head>
-  <body data-fix-tag="{{ url_for('fix_tag') }}">
+  <body data-fix-spelling="{{ url_for('fix_spelling') }}">
     <header class="site-header">
       <a class="site-name" href="{{ url_for('index') }}">MTG Set Checker</a>
       <nav>

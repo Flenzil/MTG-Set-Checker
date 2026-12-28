@@ -1,37 +1,64 @@
-/* Suggests tags while one is being typed in the deck editor. Used by editor.js */
-const TAG_FIELD = '(?:otag|oracletag|function)';
+/* Suggests tags and keywords while one is being typed in the deck editor. Used by editor.js */
+const TERM_NAMES = { otag: '(?:otag|oracletag|function)', keyword: '(?:keyword|kw)' };
 
-/* The part of a box's text that is the tag being typed, or null if it isn't one */
-function findTag(box) {
-  const { value, selectionStart: caret, selectionEnd } = box;
-  if (caret !== selectionEnd) return null;
-  const before = value.slice(0, caret);
+/* The tag or keyword that a position in a box's text is in, or null if it isn't in one.
+   write gives the text to put between start and end to change it. */
+function findTerm(box, index) {
+  const before = box.value.slice(0, index);
   const line = before.slice(before.lastIndexOf('\n') + 1);
-  const restOfLine = value.slice(caret).split('\n')[0];
+  const restOfLine = box.value.slice(index).split('\n')[0];
+  const term = (field, text, rest, write) => (
+    { field, text, start: index - text.length, end: index + restOfLine.match(rest)[0].trimEnd().length, write });
+  const endQuote = (quote, end) => (box.value[end] === quote ? '' : quote);
 
-  // In the form, each line is a tag
-  if (box.name.endsWith('-otag')) {
-    const text = line.trimStart();
-    return { text, start: caret - text.length, end: caret + restOfLine.length };
-  }
+  for (const [field, names] of Object.entries(TERM_NAMES)) {
+    // In the form, each line is one
+    if (box.name.endsWith(`-${field}`)) return term(field, line.replace(/^\s*"?/, ''), /^[^"]*/, (name) => name);
 
-  let match = line.match(new RegExp(`\\b${TAG_FIELD}:"?([\\w-]*)$`));
-  if (!match && box.name === 'yaml') {
+    // In a search, one with spaces needs quotes
+    const search = line.match(new RegExp(`\\b${names}:(?:(")([^"]*)|([\\w'!-]*))$`));
+    if (search) {
+      const found = search[1]
+        ? term(field, search[2], /^[\w '!-]*(?=")|^[\w'!-]*/, (name) => name + endQuote('"', found.end))
+        : term(field, search[3], /^[\w'!-]*/, (name) => (/[^\w-]/.test(name) ? `"${name}"` : name));
+      return found;
+    }
+    if (box.name !== 'yaml') continue;
+
     // otag: mill, or otag: [mill, recursion]
-    match = line.match(new RegExp(`^[\\s-]*${TAG_FIELD}:\\s*(?:\\[(?:[^\\]]*,)?\\s*)?["']?([\\w-]*)$`));
-    if (!match && isInTagList(before)) match = line.match(/^\s*-\s+["']?([\w-]*)$/);
+    const yaml = line.match(new RegExp(`^[\\s-]*${names}:\\s*(?:\\[(?:[^\\]]*,)?\\s*)?(["']?)([^"\\[\\],:#]*)$`))
+      || (isInList(before, names) && line.match(/^\s*-\s+(["']?)([^"[\],:#]*)$/));
+    if (yaml) {
+      const [, quote, text] = yaml;
+      if (!quote) return term(field, text, /^[^"[\],:#]*/, (name) => name);
+      const rest = quote === '"' ? /^[^"]*(?=")|^[\w-]*/ : /^[^']*(?=')|^[\w-]*/;
+      const found = term(field, text, rest, (name) => (
+        (quote === "'" ? name.replaceAll("'", "''") : name) + endQuote(quote, found.end)));
+      return found;
+    }
   }
-  if (!match) return null;
-  return { text: match[1], start: caret - match[1].length, end: caret + restOfLine.match(/^[\w-]*/)[0].length };
+  return null;
 }
 
-/* Whether the last line is an item in a YAML list of tags */
-function isInTagList(text) {
+/* Every place that a box has a tag or keyword */
+function findTerms(box, field, text) {
+  const value = box.value.toLowerCase();
+  const wanted = text.toLowerCase();
+  const found = [];
+  for (let at = value.indexOf(wanted); at >= 0; at = value.indexOf(wanted, at + 1)) {
+    const term = findTerm(box, at + wanted.length);
+    if (term?.field === field && value.slice(term.start, term.end).trim() === wanted) found.push(term);
+  }
+  return found;
+}
+
+/* Whether the last line is an item in a YAML list of terms with one of these names */
+function isInList(text, names) {
   const lines = text.split('\n');
   const indent = lines.pop().match(/^\s*/)[0].length;
   const heading = lines.findLast((line) => line.trim() && !line.trim().startsWith('#')
     && !(line.match(/^\s*/)[0].length === indent && line.trim().startsWith('- ')));
-  return new RegExp(`^[\\s-]*${TAG_FIELD}:\\s*(#.*)?$`).test(heading || '');
+  return new RegExp(`^[\\s-]*${names}:\\s*(#.*)?$`).test(heading || '');
 }
 
 /* Where a position in a box's text is on screen, found by laying out a copy of it */
@@ -58,11 +85,12 @@ function caretPosition(box, index) {
   return { left: outside.left + left, top: y, bottom: y + height };
 }
 
-function addAutocomplete(boxes, url, onChoose) {
+/* urls has where to search for each field */
+function addAutocomplete(boxes, urls, onChoose) {
   const list = document.createElement('ul');
   list.id = 'completions';
   list.setAttribute('role', 'listbox');
-  list.setAttribute('aria-label', 'Matching tags');
+  list.setAttribute('aria-label', 'Matches');
   list.hidden = true;
   document.body.append(list);
 
@@ -71,6 +99,7 @@ function addAutocomplete(boxes, url, onChoose) {
   let pointing = false;
   let latest = 0;
   let choosing = false;
+  const typed = () => (box.selectionStart === box.selectionEnd ? findTerm(box, box.selectionStart) : null);
   const selected = () => list.querySelector('[aria-selected="true"]');
 
   function close() {
@@ -81,10 +110,10 @@ function addAutocomplete(boxes, url, onChoose) {
   }
 
   function place() {
-    const tag = findTag(box);
-    if (!tag) return close();
+    const term = typed();
+    if (!term) return close();
     const gap = 6;
-    const caret = caretPosition(box, tag.start);
+    const caret = caretPosition(box, term.start);
     const { width, height } = list.getBoundingClientRect();
     const { clientWidth, clientHeight } = document.documentElement;
     const fitsBelow = caret.bottom + gap + height <= clientHeight || caret.top - gap - height < 0;
@@ -93,7 +122,9 @@ function addAutocomplete(boxes, url, onChoose) {
   }
 
   function describe(item) {
-    showTooltip(aboutTag(found[[...list.children].indexOf(item)]));
+    const about = aboutTag(found[[...list.children].indexOf(item)]);
+    if (!about.length) return hideTooltip();
+    showTooltip(about);
     placeTooltipBeside(list);
   }
 
@@ -106,15 +137,16 @@ function addAutocomplete(boxes, url, onChoose) {
   }
 
   function choose(item) {
-    const tag = findTag(box);
+    const term = typed();
     close();
-    if (!tag) return;
+    if (!term) return;
     box.focus();
-    box.setSelectionRange(tag.start, tag.end);
+    const text = term.write(item.dataset.name);
+    box.setSelectionRange(term.start, term.end);
     choosing = true;
     // Unlike setting the value, this can be undone with Ctrl+Z
-    if (!document.execCommand('insertText', false, item.dataset.name)) {
-      box.setRangeText(item.dataset.name, tag.start, tag.end, 'end');
+    if (!document.execCommand('insertText', false, text)) {
+      box.setRangeText(text, term.start, term.end, 'end');
       box.dispatchEvent(new Event('input', { bubbles: true }));
     }
     choosing = false;
@@ -123,11 +155,11 @@ function addAutocomplete(boxes, url, onChoose) {
 
   async function suggest() {
     const current = ++latest;
-    const tag = findTag(box);
-    if (!tag || tag.text.trim().length < 2) return close();
+    const term = typed();
+    if (!term || term.text.trim().length < 2) return close();
     let results;
     try {
-      const response = await fetch(`${url}?${new URLSearchParams({ q: tag.text })}`);
+      const response = await fetch(`${urls[term.field]}?${new URLSearchParams({ q: term.text })}`);
       if (!response.ok) return;
       results = await response.json();
     } catch {
@@ -137,7 +169,7 @@ function addAutocomplete(boxes, url, onChoose) {
     found = results;
     pointing = false;
     hideTooltip();
-    if (!found.length || (found.length === 1 && found[0].name === tag.text)) return close();
+    if (!found.length || (found.length === 1 && found[0].name === term.text)) return close();
 
     list.replaceChildren(...found.map(({ name, description, cards }, i) => {
       const item = document.createElement('li');
@@ -145,7 +177,8 @@ function addAutocomplete(boxes, url, onChoose) {
       item.dataset.name = name;
       item.setAttribute('role', 'option');
       item.setAttribute('aria-selected', 'false');
-      for (const [part, text] of [['b', name], ['span', cards.toLocaleString()], ['p', description]]) {
+      for (const [part, text] of [['b', name], ['span', cards?.toLocaleString()], ['p', description]]) {
+        if (!text) continue;
         const element = document.createElement(part);
         element.textContent = text;
         item.append(element);

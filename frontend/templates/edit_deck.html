@@ -18,7 +18,7 @@
       </label>
     {% endfor %}
   </div>
-  <ul class="warnings spelling" data-box="{{ part }}-otag" aria-live="polite" hidden></ul>
+  <ul class="warnings spelling" data-box="{{ part }}" aria-live="polite" hidden></ul>
 {% endmacro %}
 
 {% block content %}
@@ -29,7 +29,7 @@
 
   <p class="message" id="message" role="alert" {% if not error %}hidden{% endif %}>{{ error or '' }}</p>
 
-  <form class="editor" id="editor" method="POST" action="{{ url_for('edit_deck') }}" data-convert="{{ url_for('convert_deck') }}" data-check-tags="{{ url_for('check_tags') }}" data-add-rule="{{ url_for('add_rule') }}" data-suggestions="{{ url_for('suggest_rules') }}" data-tags="{{ url_for('check_tag') }}" data-search-tags="{{ url_for('search_tags') }}" data-preview="{{ url_for('preview_deck') }}" {% if error %}data-edited{% endif %}>
+  <form class="editor" id="editor" method="POST" action="{{ url_for('edit_deck') }}" data-convert="{{ url_for('convert_deck') }}" data-check-spelling="{{ url_for('check_spelling') }}" data-add-rule="{{ url_for('add_rule') }}" data-suggestions="{{ url_for('suggest_rules') }}" data-tags="{{ url_for('check_tag') }}" data-search-otag="{{ url_for('search_tags') }}" data-search-keyword="{{ url_for('search_keywords') }}" data-preview="{{ url_for('preview_deck') }}" {% if error %}data-edited{% endif %}>
     <input type="hidden" name="original" value="{{ original or '' }}">
     <input type="hidden" name="version" value="{{ version or '' }}">
     <input type="hidden" name="simple" value="{{ 'true' if values.simple else 'false' }}">
