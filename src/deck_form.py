@@ -21,6 +21,13 @@ FIELDS = [
     ('mv', 'Mana value', '>=6'),
 ]
 
+# Parts of a search that narrow down the cards for a deck, rather than describe what it wants
+CONSTRAINTS = {
+    'commander', 'id', 'identity', 'ci', 'c', 'color', 'colour', 'f', 'format', 'legal', 'banned', 'restricted',
+    'is', 'not', 's', 'set', 'e', 'edition', 'in', 'game', 'year', 'date', 'lang', 'language',
+    'order', 'direction', 'unique', 'prefer', 'include', 'display',
+}
+
 COLOUR_NAMES = {
     'white': 'w', 'blue': 'u', 'black': 'b', 'red': 'r', 'green': 'g', 'colorless': 'c',
     'azorius': 'wu', 'dimir': 'ub', 'rakdos': 'br', 'gruul': 'rg', 'selesnya': 'gw',
@@ -107,6 +114,73 @@ def add_rule(values: dict, field: str, value: str) -> str:
     before = {k: v for k, v in rules.items() if k not in nested}
     after = {k: v for k, v in rules.items() if k in nested}
     return deck_store.dump({**before, field: rule, **after})
+
+
+def add_to_search(text: str, field: str, value: str) -> str:
+    """A Scryfall search with another alternative for cards to match.
+
+    It's added next to what the search already looks for, so that colours and
+    exclusions apply to it too: 'id:g t:elf' becomes 'id:g (t:elf or otag:mill)'.
+    """
+    rule = f'{field}:{checker.encapsulate_string(value)}'
+    terms = _search_terms(text)
+    if any(term.lower() == 'or' for term in terms):
+        # Each side of an 'or' has its own constraints, so keep the ones they share
+        sides = [[]]
+        for term in terms:
+            if term.lower() == 'or':
+                sides.append([])
+            else:
+                sides[-1].append(term)
+        shared = [term for term in sides[0] if _is_constraint(term) and all(term in side for side in sides)]
+        return ' '.join([*terms, 'or', *shared, rule])
+
+    terms = [term for term in terms if term.lower() != 'and']
+    wanted = [term for term in terms if not _is_constraint(term)]
+    if not wanted:
+        return ' '.join([*terms, rule])
+
+    if len(wanted) == 1 and wanted[0].startswith('('):
+        inside = wanted[0][1:-1].strip()
+        inner = _search_terms(inside)
+        if rule in inner:
+            return text
+        is_list = len(inner) == 1 or any(term.lower() == 'or' for term in inner)
+        group = f'({inside} or {rule})' if is_list else f'(({inside}) or {rule})'
+    elif wanted == [rule]:
+        return text
+    else:
+        group = f'({wanted[0]} or {rule})' if len(wanted) == 1 else f'(({" ".join(wanted)}) or {rule})'
+    at = terms.index(wanted[0])
+    rest = [term for term in terms[at:] if _is_constraint(term)]
+    return ' '.join([*terms[:at], group, *rest])
+
+
+def _search_terms(text: str) -> list[str]:
+    """Split a search at its spaces, keeping quotes, regular expressions and brackets whole."""
+    terms, start, depth, i = [], 0, 0, 0
+    while i < len(text):
+        whole = re.compile(r'"[^"]*"|(?<=[:=])/(?:\\.|[^/\\])+/(?=[\s)]|$)').match(text, i)
+        if whole:
+            i = whole.end()
+            continue
+        if text[i] == '"':
+            raise deck_store.DeckError('A quote in the search is never closed.')
+        depth += {'(': 1, ')': -1}.get(text[i], 0)
+        if depth < 0:
+            break
+        if text[i].isspace() and not depth:
+            terms.append(text[start:i])
+            start = i + 1
+        i += 1
+    if depth:
+        raise deck_store.DeckError("The brackets in the search don't match up.")
+    return [term for term in [*terms, text[start:]] if term]
+
+
+def _is_constraint(term: str) -> bool:
+    key = re.match(r'[a-z]+(?=[:=<>!])', term.lower())
+    return term.startswith('-') or bool(key and key[0] in CONSTRAINTS)
 
 
 def _split_archidekt(deck) -> tuple:

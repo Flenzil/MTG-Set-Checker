@@ -18,8 +18,7 @@ function showMode(next) {
   mode = next;
   field('mode').value = next;
   for (const pane of editor.querySelectorAll('.pane')) pane.hidden = pane.dataset.mode !== next;
-  document.getElementById('suggestions').hidden = next === 'search';
-  document.getElementById('suggest-yaml').hidden = next !== 'yaml';
+  for (const hint of editor.querySelectorAll('#suggestions [data-for]')) hint.hidden = hint.dataset.for !== next;
   checkSpelling();
 }
 
@@ -107,20 +106,20 @@ const lines = (name) => field(name).value.split('\n').map((line) => line.trim().
 
 /* Whether a rule is already in the view being edited */
 function hasRule(name, value) {
-  if (mode === 'yaml') return field('yaml').value.toLowerCase().split(/[^\w-]+/).includes(value);
+  if (mode !== 'form') return field(mode).value.toLowerCase().split(/[^\w-]+/).includes(value);
   return lines(`match-${name}`).includes(value) || lines(`exclude-${name}`).includes(value);
 }
 
 async function addRule(name, value) {
-  const box = field(mode === 'yaml' ? 'yaml' : `match-${name}`);
-  if (mode === 'yaml') {
+  const box = field(mode === 'form' ? `match-${name}` : mode);
+  if (mode !== 'form') {
     const body = new FormData(editor);
     body.set('rule-field', name);
     body.set('rule-value', value);
     const response = await fetch(editor.dataset.addRule, { method: 'POST', body });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error);
-    box.value = data.yaml;
+    box.value = data.text;
   } else if (!lines(`match-${name}`).includes(value)) {
     box.value = [box.value.trimEnd(), value].filter(Boolean).join('\n');
   }

@@ -164,12 +164,15 @@ def convert_deck():
 
 @app.route('/decks/add-rule', methods=['POST'])
 def add_rule():
-    """Add a suggested rule to the submitted YAML."""
+    """Add a suggested rule to the submitted search or YAML."""
     field, value = request.form.get('rule-field'), request.form.get('rule-value')
     if field not in ('type', 'otag') or not value:
         return jsonify(error='Unknown rule.'), 400
     try:
-        return jsonify(yaml=deck_form.add_rule(deck_form.values_from_request(request.form), field, value))
+        values = deck_form.values_from_request(request.form)
+        if values['mode'] == 'search':
+            return jsonify(text=deck_form.add_to_search(values['search'], field, value))
+        return jsonify(text=deck_form.add_rule(values, field, value))
     except deck_store.DeckError as e:
         return jsonify(error=str(e)), 400
 

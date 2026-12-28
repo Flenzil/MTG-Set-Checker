@@ -93,7 +93,8 @@
     <fieldset id="suggestions">
       <legend>Suggestions from your decklist</legend>
       <p class="hint" id="suggest-status" role="status">Finds what sets the linked Archidekt deck apart from your other decks. Click a suggestion to add it.</p>
-      <p class="hint" id="suggest-yaml">In YAML, suggestions are added as alternatives to the other rules, so rules nested under all don't apply to them.</p>
+      <p class="hint" data-for="search">In a search, suggestions are added as alternatives to what it already looks for. Its colours and exclusions still apply.</p>
+      <p class="hint" data-for="yaml">In YAML, suggestions are added as alternatives to the other rules, so rules nested under all don't apply to them.</p>
       <button type="button" id="suggest" class="secondary">Suggest rules</button>
       {% for field, label, _ in fields if field in ('type', 'otag') %}
         <div class="suggestion-group" data-field="{{ field }}" hidden>

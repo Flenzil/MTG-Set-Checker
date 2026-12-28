@@ -78,6 +78,27 @@ class DeckFormTest(unittest.TestCase):
             with self.subTest(text), self.assertRaises(DeckError):
                 added(text)
 
+    def test_add_rule_to_search(self):
+        for before, after in [
+            ('', 'otag:mill'),
+            ('id:g', 'id:g otag:mill'),
+            ('id:g t:elf', 'id:g (t:elf or otag:mill)'),
+            ('t:elf mv<=3 id:g -t:wall', '((t:elf mv<=3) or otag:mill) id:g -t:wall'),
+            ('id:g (t:elf or o:"a (b") -t:wall', 'id:g (t:elf or o:"a (b" or otag:mill) -t:wall'),
+            ('id:g (not:permanent (t:a or t:b))', 'id:g ((not:permanent (t:a or t:b)) or otag:mill)'),
+            ('(t:a or t:b) (o:c or o:d)', '(((t:a or t:b) (o:c or o:d)) or otag:mill)'),
+            ('id:g t:elf or id:g t:bear', 'id:g t:elf or id:g t:bear or id:g otag:mill'),
+            ('o:/a (b|c\\)/ and id:g', '(o:/a (b|c\\)/ or otag:mill) id:g'),
+            ('id:b (name:x or oracle:/- or t:a)', 'id:b (name:x or oracle:/- or t:a or otag:mill)'),
+            ('id:g (t:elf or otag:mill)', 'id:g (t:elf or otag:mill)'),
+        ]:
+            with self.subTest(before):
+                self.assertEqual(deck_form.add_to_search(before, 'otag', 'mill'), after)
+        self.assertEqual(deck_form.add_to_search('t:elf', 'type', 'time lord'), '(t:elf or type:"time lord")')
+        for text in ['(t:elf', 't:elf)', ')(', 'o:"a']:
+            with self.subTest(text), self.assertRaises(DeckError):
+                deck_form.add_to_search(text, 'otag', 'mill')
+
     def test_blank_and_broken(self):
         self.assertIsNone(deck_from_values(values_from_request(MultiDict())))
         with self.assertRaisesRegex(DeckError, 'line 2'):
