@@ -40,6 +40,8 @@
     <button type="button" id="retry" hidden>Try again</button>
   </div>
   {{ card_list(name, archidekt_id) }}
-  <button type="button" id="to-top" class="secondary" hidden>↑ Back to top</button>
+  <div class="corner" id="corner" hidden>
+    <button type="button" id="to-top" class="secondary" aria-label="Back to top" title="Back to top">↑ Top</button>
+  </div>
 </main>
 {% endblock %}

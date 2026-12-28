@@ -784,15 +784,48 @@ progress::-moz-progress-bar {
 }
 
 /* Floats over the cards, above any list of selected cards. See results.js */
-#to-top {
+.corner {
   position: fixed;
   right: var(--gap);
   bottom: calc(var(--gap) + var(--raise, 0px));
   z-index: 1;
+  display: flex;
+  gap: 8px;
 }
 
-/* Room for it below the last cards */
-main:has(#to-top) {
+/* The decks again, to go straight to one from anywhere */
+.jump-list {
+  inset: auto var(--gap) calc(var(--gap) + var(--raise, 0px) + 54px) auto;
+  grid-template-columns: minmax(0, 1fr);
+  width: min(360px, calc(100vw - var(--gap) * 2));
+  max-height: min(460px, calc(100vh - var(--header-height) - var(--gap) * 2 - var(--raise, 0px) - 54px));
+  margin: 0;
+  overflow-y: auto;
+  border: var(--border);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.jump-list:not(:popover-open) {
+  display: none;
+}
+
+.jump-list a {
+  padding-block: 8px;
+}
+
+.jump-list a[aria-current] {
+  background: var(--hover);
+  font-weight: bold;
+}
+
+.jump-list:popover-open + #jump {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+/* Room for them below the last cards */
+main:has(.corner) {
   padding-bottom: 80px;
 }
 
@@ -1583,7 +1616,7 @@ summary + .section-body {
   background: var(--page);
 }
 
-html:has(.save-bar, #to-top) {
+html:has(.save-bar, .corner) {
   scroll-padding-bottom: 100px;
 }
 

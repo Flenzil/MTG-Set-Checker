@@ -102,7 +102,11 @@
       </div>
 
       <p id="empty-decks" class="empty-decks" hidden></p>
-      <button type="button" id="to-top" class="secondary" hidden>↑ Back to top</button>
+      <div class="corner" id="corner" hidden>
+        <nav class="deck-nav jump-list" id="jump-list" aria-label="Jump to a deck" popover></nav>
+        <button type="button" id="jump" class="secondary" popovertarget="jump-list" hidden>Decks</button>
+        <button type="button" id="to-top" class="secondary" aria-label="Back to top" title="Back to top">↑ Top</button>
+      </div>
     {% endif %}
   </main>
 </div>

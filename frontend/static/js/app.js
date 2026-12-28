@@ -85,8 +85,9 @@ function showDeck(section, countText) {
   const count = document.createElement('span');
   count.textContent = countText;
   link.append(strip, name, ' ', count);
-  link.addEventListener('click', () => { section.open = true; });
   $('deck-nav').append(link);
+  $('jump-list').append(link.cloneNode(true));
+  $('jump').hidden = $('jump-list').children.length < 2;
 }
 
 async function loadDecks() {
@@ -149,7 +150,35 @@ function restoreCards(section) {
   updateCardList(section);
 }
 
+/* In the jump list, mark the last deck to have reached the top of the page */
+function markCurrentDeck() {
+  const top = document.querySelector('.site-header').offsetHeight + 60;
+  const links = [...$('jump-list').children];
+  const current = links.findLast((link) => document.querySelector(link.hash).getBoundingClientRect().top < top);
+  for (const link of links) {
+    if (link === current) link.setAttribute('aria-current', 'true');
+    else link.removeAttribute('aria-current');
+  }
+  return current;
+}
+
 if (results) {
+  for (const list of [$('deck-nav'), $('jump-list')]) {
+    list.addEventListener('click', (event) => {
+      const link = event.target.closest('a');
+      if (!link) return;
+      document.querySelector(link.hash).open = true;
+      if (list === $('jump-list')) list.hidePopover();
+    });
+  }
+  $('jump-list').addEventListener('toggle', (event) => {
+    if (event.newState === 'open') markCurrentDeck()?.scrollIntoView({ block: 'nearest' });
+  });
+  window.addEventListener('scroll', () => {
+    if ($('corner').hidden) $('jump-list').hidePopover();
+    else if ($('jump-list').matches(':popover-open')) markCurrentDeck();
+  }, { passive: true });
+
   results.addEventListener('change', (event) => {
     if (event.target.matches('.pick input')) updateCardList(event.target.closest('.deck'));
   });

@@ -105,29 +105,29 @@ document.addEventListener('click', (event) => {
 
 /* Offer a way back up once the top of the results is out of view */
 {
-  const button = document.getElementById('to-top');
+  const corner = document.getElementById('corner');
   const heading = document.querySelector('.summary, .matches-bar');
   const header = document.querySelector('.site-header');
   const lists = [...document.querySelectorAll('.card-list')];
 
-  function placeButton() {
-    button.hidden = heading.getBoundingClientRect().bottom > header.offsetHeight;
-    if (button.hidden) return;
+  function placeCorner() {
+    corner.hidden = heading.getBoundingClientRect().bottom > header.offsetHeight;
+    if (corner.hidden) return;
     // Sit above a list of selected cards that's in the way
     const height = document.documentElement.clientHeight;
-    const space = button.offsetHeight + 2 * parseFloat(getComputedStyle(button).right);
+    const space = corner.offsetHeight + 2 * parseFloat(getComputedStyle(corner).right);
     const inTheWay = lists.map((list) => list.getBoundingClientRect())
       .find((box) => box.height && box.top < height && box.bottom > height - space);
-    button.style.setProperty('--raise', `${inTheWay ? height - inTheWay.top : 0}px`);
+    corner.style.setProperty('--raise', `${inTheWay ? height - inTheWay.top : 0}px`);
   }
 
-  if (button) {
-    window.addEventListener('scroll', placeButton, { passive: true });
+  if (corner) {
+    window.addEventListener('scroll', placeCorner, { passive: true });
     // The page changes height as cards load and decks are closed, and a list as cards are selected
-    const observer = new ResizeObserver(placeButton);
+    const observer = new ResizeObserver(placeCorner);
     for (const element of [document.documentElement, document.body, ...lists]) observer.observe(element);
 
-    button.addEventListener('click', () => {
+    document.getElementById('to-top').addEventListener('click', () => {
       const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       window.scrollTo({ top: 0, behavior: still ? 'instant' : 'smooth' });
       header.querySelector('a').focus({ preventScroll: true }); // so that Tab carries on from the top
