@@ -33,6 +33,37 @@ async function fetchPlaces(section) {
   }
 }
 
+/* Explain why a card is here, beside it. The short wait keeps it out of the way of a passing mouse */
+{
+  const WAIT = 300;
+  let timer;
+  let current = null;
+
+  function explain(link) {
+    if (link === current) return;
+    clearTimeout(timer);
+    if (current) {
+      current.removeAttribute('aria-describedby');
+      hideTooltip();
+    }
+    current = link;
+    const fits = JSON.parse(link?.closest('.card').dataset.fits ?? '[]');
+    if (!fits.length) return;
+    timer = setTimeout(() => {
+      showTooltip([`Matches ${plural(fits.length, 'rule')}`, ...fits]);
+      placeTooltipBeside(link);
+      link.setAttribute('aria-describedby', tooltip.id);
+    }, WAIT);
+  }
+
+  const cardLink = (event) => event.target.closest?.('.card > a') ?? null;
+  document.addEventListener('mouseover', (event) => explain(cardLink(event)));
+  document.addEventListener('focusin', (event) => explain(cardLink(event)));
+  document.addEventListener('focusout', () => explain(null));
+  document.documentElement.addEventListener('mouseleave', () => explain(null));
+  window.addEventListener('scroll', () => explain(null), { passive: true });
+}
+
 /* Label cards that are already in the linked Archidekt deck */
 function markOwnedCards(section, places) {
   for (const card of section.querySelectorAll('.card:not(.is-owned)')) {

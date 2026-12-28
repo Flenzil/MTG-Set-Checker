@@ -6,6 +6,7 @@
 {% block title %}{% if selected %}{{ selected|map(attribute='name')|join(', ') }} | {% endif %}MTG Set Checker{% endblock %}
 
 {% block scripts %}
+<script src="{{ url_for('static', filename='js/tooltip.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/results.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/deck_theme.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
