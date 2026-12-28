@@ -1,4 +1,9 @@
-from src import card_lists, keywords, tags
+import os
+
+from src import card_lists, config, keywords, tags
+
+# Keep tests away from the user's own settings
+config.CONFIG_FILE = os.devnull
 
 # Keep tests from downloading the records
 for record in (tags._record, keywords._record, card_lists._types, card_lists._names):

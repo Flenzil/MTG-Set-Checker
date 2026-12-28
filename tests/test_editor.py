@@ -1,4 +1,5 @@
 import os
+import re
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -52,7 +53,7 @@ class EditorTest(unittest.TestCase):
     def test_opens_in_the_chosen_view(self):
         def view(url):
             page = self.client.get(url).text
-            chosen = page.split(' checked>')[-2].rsplit('value="', 1)[1].split('"')[0]
+            chosen = re.search(r'name="mode" value="(\w+)"[^>]* checked>', page)[1]
             return chosen, page.split('data-saved-as="')[1].split('"')[0]
 
         self.assertEqual(view('/decks/edit?name=Elves'), ('form', 'form'))
