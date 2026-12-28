@@ -14,7 +14,6 @@ function editTheme(theme) {
   box.rows = 2;
   box.maxLength = 1000;
   box.value = text.textContent;
-  box.placeholder = 'Evil machines and things that hate life';
   box.setAttribute('aria-label', `Theme of ${theme.dataset.name}`);
   const save = document.createElement('button');
   save.textContent = 'Save';
