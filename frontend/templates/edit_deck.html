@@ -14,7 +14,7 @@
     {% for field, label, example in fields %}
       <label class="field">
         <span>{{ label }}</span>
-        <textarea name="{{ part }}-{{ field }}" rows="4" spellcheck="false" {% if part == 'match' %}placeholder="{{ example }}"{% endif %}>
+        <textarea name="{{ part }}-{{ field }}" rows="2" spellcheck="false" {% if part == 'match' %}placeholder="{{ example }}"{% endif %}>
 {{ values[part][field] }}</textarea>
       </label>
     {% endfor %}
@@ -22,10 +22,29 @@
   <ul class="warnings spelling" data-box="{{ part }}" aria-live="polite" hidden></ul>
 {% endmacro %}
 
+{# Something that rarely changes is shown as text until its pencil is clicked. See reveal() in editor.js #}
+{% macro pencil(part, label) %}
+  <button type="button" class="pencil" data-reveal="{{ part }}" aria-label="{{ label }}" title="{{ label }}">
+    <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d="M2 14l1-4 8-8 3 3-8 8zM9 4l3 3" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+  </button>
+{% endmacro %}
+
+{# A section that can be closed, with a note of what's in it #}
+{% macro section(id, title, open) %}
+  <details class="section" id="section-{{ id }}" {% if open %}open{% endif %}>
+    <summary><h2>{{ title }}</h2><span class="section-note"></span></summary>
+    <div class="section-body">{{ caller() }}</div>
+  </details>
+{% endmacro %}
+
 {% block content %}
+{% set show_details = not original or error %}
 <main class="page">
   <div class="page-title">
-    <h1>{{ original or 'New deck' }}</h1>
+    <div class="deck-title">
+      <h1>{{ original or 'New deck' }}</h1>
+      {% if not show_details %}<span data-until="details">{{ pencil('details', 'Edit the name and Archidekt deck') }}</span>{% endif %}
+    </div>
     <div class="editor-actions">
       <a class="button secondary" id="open-archidekt" target="_blank" rel="noopener" hidden>Archidekt ↗</a>
       {% if original %}<a class="button secondary" href="{{ url_for('deck_matches', name=original) }}">All matches</a>{% endif %}
@@ -39,101 +58,116 @@
     <input type="hidden" name="version" value="{{ version or '' }}">
     <input type="hidden" name="view" value="">
 
-    <label class="field">
-      <span>Deck name</span>
-      <input type="text" name="name" value="{{ name }}" autocomplete="off" required data-invalid="Give the deck a name.">
-    </label>
+    <div class="fields details" id="edit-details" {% if not show_details %}hidden{% endif %}>
+      <label class="field">
+        <span>Deck name</span>
+        <input type="text" name="name" value="{{ name }}" autocomplete="off" required data-invalid="Give the deck a name.">
+      </label>
+      <label class="field">
+        <span>Archidekt deck (optional)</span>
+        <input type="text" name="archidekt" value="{{ values.archidekt }}" placeholder="Link or ID" autocomplete="off">
+      </label>
+    </div>
 
-    <label class="field">
-      <span>Archidekt deck (optional)</span>
-      <input type="text" name="archidekt" value="{{ values.archidekt }}" placeholder="Link or ID" autocomplete="off">
-    </label>
-
-    <label class="field theme-field">
+    <div class="theme" data-until="theme">
+      {% if values.theme %}
+        <p class="theme-text">{{ values.theme }}</p>
+        {{ pencil('theme', 'Edit the theme') }}
+      {% else %}
+        <button type="button" class="theme-edit" data-reveal="theme">+ Add a theme</button>
+      {% endif %}
+    </div>
+    <label class="field theme-field" id="edit-theme" hidden>
       <span>Theme (optional)</span>
       <textarea name="theme" rows="2" maxlength="{{ max_theme }}" autocomplete="off">
 {{ values.theme }}</textarea>
       <small>What the deck is about, in your own words. It's shown with the deck{% if ai_available %} and guides Claude's suggestions{% endif %}, but doesn't change what is searched for.</small>
     </label>
 
-    <div class="choices" role="radiogroup" aria-label="Edit as">
+    <div class="views" role="radiogroup" aria-label="Edit as">
       {% for mode, label in [('form', 'Form'), ('search', 'Scryfall search'), ('yaml', 'YAML')] %}
         <label><input type="radio" name="mode" value="{{ mode }}" autocomplete="off" {% if values.mode == mode %}checked{% endif %}> {{ label }}</label>
       {% endfor %}
     </div>
 
     <div class="pane" data-mode="form">
-      <fieldset>
-        <legend>Deck colours</legend>
+      {% call section('colours', 'Deck colours', not original and not values.colours) %}
         <p class="hint">Leave these empty to include cards of any colour.</p>
         <div class="choices">
           {% for letter, label in colours %}
             <label><input type="checkbox" name="colour" value="{{ letter }}" autocomplete="off" {% if letter in values.colours %}checked{% endif %}> {{ label }}</label>
           {% endfor %}
         </div>
-      </fieldset>
+      {% endcall %}
 
-      <fieldset>
-        <legend>Show cards matching any of these</legend>
+      {% call section('match', 'Show cards matching any of these', true) %}
         <p class="hint">One per line.</p>
         {{ field_inputs('match') }}
-      </fieldset>
+      {% endcall %}
 
-      <fieldset>
-        <legend>Never show cards matching any of these</legend>
+      {% call section('exclude', 'Never show cards matching any of these', false) %}
         <p class="hint">One per line.</p>
         {{ field_inputs('exclude') }}
-      </fieldset>
+      {% endcall %}
     </div>
 
-    <fieldset class="pane" data-mode="search">
-      <legend>Scryfall search</legend>
+    <div class="pane section section-body" data-mode="search">
       <p class="hint">Anything that works on scryfall.com. The sets you pick are added for you. <a href="https://scryfall.com/docs/syntax" target="_blank" rel="noopener">Search syntax</a></p>
       <textarea name="search" rows="6" spellcheck="false" aria-label="Scryfall search">
 {{ values.search }}</textarea>
       <ul class="warnings spelling" data-box="search" aria-live="polite" hidden></ul>
-    </fieldset>
+    </div>
 
-    <fieldset class="pane" data-mode="yaml">
-      <legend>YAML</legend>
+    <div class="pane section section-body" data-mode="yaml">
       <p class="hint">For decks that need nested all, any or exclude rules.</p>
       <textarea name="yaml" rows="16" spellcheck="false" aria-label="YAML">
 {{ values.yaml }}</textarea>
       <ul class="warnings spelling" data-box="yaml" aria-live="polite" hidden></ul>
-    </fieldset>
+    </div>
 
-    <fieldset id="suggestions">
-      <legend>Suggestions from your decklist</legend>
-      <p class="hint" id="suggest-status" role="status">Finds what sets the linked Archidekt deck apart from your other decks. Click a suggestion to add it.</p>
-      <p class="hint" data-for="search">In a search, suggestions are added as alternatives to what it already looks for. Its colours and exclusions still apply.</p>
-      <p class="hint" data-for="yaml">In YAML, suggestions are added as alternatives to the other rules, so rules nested under all don't apply to them.</p>
-      <button type="button" id="suggest" class="secondary">Suggest rules</button>
-      {% for field, label, _ in fields if field in ('type', 'otag') %}
-        <div class="suggestion-group" data-field="{{ field }}" hidden>
-          <h3>{{ label }}</h3>
-          <div class="suggestions"></div>
+    {% call section('suggestions', 'Suggest rules', not original) %}
+      <div id="suggestions">
+        <p class="hint" data-for="search">In a search, suggestions are added as alternatives to what it already looks for. Its colours and exclusions still apply.</p>
+        <p class="hint" data-for="yaml">In YAML, suggestions are added as alternatives to the other rules, so rules nested under all don't apply to them.</p>
+        <div class="suggester">
+          <div>
+            <h3>From your decklist</h3>
+            <p class="hint" id="suggest-status" role="status">Finds what sets the linked Archidekt deck apart from your other decks.</p>
+          </div>
+          <button type="button" id="suggest" class="secondary">Compare decks</button>
         </div>
-      {% endfor %}
-    </fieldset>
+        {% for field, label, _ in fields if field in ('type', 'otag') %}
+          <div class="suggestion-group" data-field="{{ field }}" hidden>
+            <h4>{{ label }}</h4>
+            <div class="suggestions"></div>
+          </div>
+        {% endfor %}
+      </div>
 
-    {% if ai_available %}
-      <fieldset id="ai" data-ask="{{ url_for('ask_assistant') }}" data-count="{{ url_for('count_rule') }}" data-toggle="{{ url_for('toggle_assistant') }}">
-        <legend>AI suggestions</legend>
-        <label class="extras"><input type="checkbox" id="ai-on" autocomplete="off" {% if ai_enabled %}checked{% endif %}> Use AI suggestions</label>
-        <p class="hint">Claude goes by the deck's theme, commander and cards to suggest rules, including for less obvious synergies. Asking sends it the decklist and uses some of your Claude plan's allowance.</p>
-        <div class="ai-panel" id="ai-panel" {% if not ai_enabled %}hidden{% endif %}>
-          <button type="button" id="ask" class="secondary">Ask Claude</button>
-          <p id="ai-status" role="status"></p>
-          <button type="button" id="use-theme" class="secondary" hidden>Use as the theme</button>
-          <ul class="ai-rules" id="ai-rules" hidden></ul>
+      {% if ai_available %}
+        <div id="ai" data-ask="{{ url_for('ask_assistant') }}" data-count="{{ url_for('count_rule') }}" data-toggle="{{ url_for('toggle_assistant') }}">
+          <div class="suggester">
+            <div>
+              <h3>From Claude</h3>
+              <p class="hint">Goes by the deck's theme, commander and cards. Asking sends it the decklist and uses some of your Claude plan's allowance.</p>
+              <label class="extras"><input type="checkbox" id="ai-on" autocomplete="off" {% if ai_enabled %}checked{% endif %}> Use AI suggestions</label>
+            </div>
+            <button type="button" id="ask" class="secondary" {% if not ai_enabled %}hidden{% endif %}>Ask Claude</button>
+          </div>
+          <div class="ai-panel" id="ai-panel" {% if not ai_enabled %}hidden{% endif %}>
+            <p id="ai-status" role="status"></p>
+            <button type="button" id="use-theme" class="secondary" hidden>Use as the theme</button>
+            <ul class="ai-rules" id="ai-rules" hidden></ul>
+          </div>
         </div>
-      </fieldset>
-    {% endif %}
+      {% endif %}
+    {% endcall %}
 
-    <div class="editor-actions">
+    <div class="editor-actions save-bar">
       <button type="submit">Save deck</button>
       <button type="button" id="preview" class="secondary">Preview</button>
       <a class="button secondary" href="{{ url_for('decks') }}">Cancel</a>
+      {% if original %}<button type="submit" form="delete" class="delete">Delete deck</button>{% endif %}
     </div>
   </form>
 
@@ -144,10 +178,9 @@
   </section>
 
   {% if original %}
-    <form class="delete" id="delete" method="POST" action="{{ url_for('delete_deck') }}">
+    <form id="delete" method="POST" action="{{ url_for('delete_deck') }}">
       <input type="hidden" name="original" value="{{ original }}">
       <input type="hidden" name="version" value="{{ version }}">
-      <button type="submit" class="secondary">Delete deck</button>
     </form>
   {% endif %}
 </main>

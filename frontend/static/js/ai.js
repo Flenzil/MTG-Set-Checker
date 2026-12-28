@@ -13,12 +13,14 @@
   toggle.addEventListener('change', async () => {
     const on = toggle.checked;
     panel.hidden = !on;
+    askButton.hidden = !on;
     try {
       const response = await fetch(section.dataset.toggle, { method: 'POST', body: new URLSearchParams({ on }) });
       if (!response.ok) throw new Error();
     } catch {
       toggle.checked = !on;
       panel.hidden = on;
+      askButton.hidden = on;
       showMessage("The AI suggestions setting couldn't be saved.");
     }
   });
@@ -80,6 +82,7 @@
   }
 
   useTheme.addEventListener('click', () => {
+    reveal('theme');
     field('theme').value = status.textContent;
     field('theme').dispatchEvent(new Event('input', { bubbles: true }));
     useTheme.hidden = true;

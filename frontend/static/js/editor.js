@@ -8,6 +8,47 @@ function showMessage(text) {
   if (text) message.scrollIntoView({ block: 'nearest' });
 }
 
+/* Show the boxes for something that's only shown as text to begin with */
+function reveal(part) {
+  for (const text of document.querySelectorAll(`[data-until="${part}"]`)) text.hidden = true;
+  document.getElementById(`edit-${part}`).hidden = false;
+}
+
+for (const button of document.querySelectorAll('[data-reveal]')) {
+  button.addEventListener('click', () => {
+    reveal(button.dataset.reveal);
+    const box = document.querySelector(`#edit-${button.dataset.reveal} :is(input, textarea)`);
+    box.focus();
+    box.setSelectionRange(box.value.length, box.value.length);
+  });
+}
+
+/* Sections stay how they were left while this tab is open, apart from in a new deck */
+const sections = [...editor.querySelectorAll('details.section')];
+const leftOpen = JSON.parse(sessionStorage.getItem('sections')) ?? {};
+for (const section of sections) {
+  if (field('original').value) section.open = leftOpen[section.id] ?? section.open;
+  section.querySelector('summary').addEventListener('click', () => {
+    leftOpen[section.id] = !section.open; // it's about to change
+    sessionStorage.setItem('sections', JSON.stringify(leftOpen));
+  });
+}
+
+/* Say what's in each section, as it can't be seen while it's closed */
+function updateNotes() {
+  const note = (id, text) => { document.querySelector(`#section-${id} .section-note`).textContent = text; };
+  const chosen = [...editor.querySelectorAll('[name="colour"]:checked')].map((box) => box.parentElement.textContent.trim());
+  note('colours', chosen.join(', ') || 'Any colour');
+  for (const part of ['match', 'exclude']) {
+    const rules = [...editor.querySelectorAll(`#section-${part} textarea`)]
+      .flatMap((box) => box.value.split('\n')).filter((line) => line.trim()).length;
+    note(part, rules ? `${rules} ${rules === 1 ? 'rule' : 'rules'}` : 'None');
+  }
+}
+
+editor.addEventListener('input', updateNotes);
+updateNotes();
+
 /* Form, search and YAML are three views of the same saved deck. They can all be
    looked at freely, but once one is edited the others are out of date until it's saved. */
 const { savedAs } = editor.dataset; // the view that suits the saved deck, if there is one
@@ -144,6 +185,7 @@ async function fillFromArchidekt() {
     for (const box of colours) box.checked = found.colours.includes(box.value);
     filledColours = colours.filter((box) => box.checked).map((box) => box.value).join();
     if (chosen !== filledColours) rulesEdited = true;
+    updateNotes();
   }
 }
 
@@ -288,6 +330,7 @@ function addSuggestion(name, { value, count }, about = []) {
 async function suggestRules() {
   if (!field('archidekt').value.trim()) {
     suggestStatus.textContent = 'Fill in the Archidekt deck at the top first.';
+    reveal('details');
     return;
   }
   for (const group of editor.querySelectorAll('.suggestion-group')) {
@@ -353,6 +396,7 @@ async function checkSpelling() {
     const boxFor = (item) => field(inForm ? `${part}-${item.field}` : part);
     const isShown = mode === (inForm ? 'form' : part);
     const found = isShown ? misspelled.filter((item) => findTerms(boxFor(item), item.field, item.text).length) : [];
+    if (found.length && inForm) list.closest('details').open = true;
     showWarnings(list, [], found, (item) => {
       const box = boxFor(item);
       for (const term of findTerms(box, item.field, item.text).reverse()) {
@@ -396,6 +440,7 @@ document.getElementById('preview').addEventListener('click', async () => {
   preview.querySelector('.cards').replaceChildren();
   previewStatus.textContent = 'Searching';
   preview.hidden = false;
+  preview.scrollIntoView({ block: 'nearest' });
 
   let data;
   try {
@@ -413,6 +458,7 @@ document.getElementById('preview').addEventListener('click', async () => {
   previewStatus.textContent = data.total > data.shown ? `${matches}. Showing the newest ${data.shown}.` : `${matches}.`;
   showWarnings(previewWarnings, data.warnings, []);
   preview.querySelector('.cards').innerHTML = data.html;
+  preview.scrollIntoView(); // there's only room to once it has cards
 });
 
 document.getElementById('delete')?.addEventListener('submit', async (event) => {

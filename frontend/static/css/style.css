@@ -127,7 +127,7 @@ h2 {
 .cards,
 .deck-list,
 .message,
-.editor fieldset {
+.section {
   background: var(--paper);
 }
 
@@ -1104,17 +1104,115 @@ progress::-moz-progress-bar {
   gap: 20px;
 }
 
-.editor fieldset {
+.section {
   min-width: 0;
-  margin: 0;
-  padding: 18px;
   border: var(--border);
 }
 
-.editor legend {
-  padding: 0 8px;
-  font-size: 1.1rem;
+.section summary {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 12px 18px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.section summary::-webkit-details-marker {
+  display: none;
+}
+
+.section summary::before {
+  content: "+";
+  width: 1ch;
+  font-size: 1.3rem;
   font-weight: bold;
+}
+
+.section[open] summary::before {
+  content: "-";
+}
+
+.section summary:hover h2 {
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 4px;
+}
+
+.section h2 {
+  font-size: 1.1rem;
+}
+
+.section-note {
+  max-width: 50%;
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.875rem;
+  text-align: right;
+}
+
+.section-body {
+  padding: 18px;
+}
+
+summary + .section-body {
+  padding-top: 4px;
+}
+
+.pane.section {
+  gap: 0;
+}
+
+.pencil {
+  display: inline-flex;
+  padding: 6px;
+  border-color: transparent;
+  background: none;
+  color: var(--muted);
+}
+
+.pencil:hover:not(:disabled) {
+  border-color: var(--ink);
+}
+
+.editor .theme {
+  align-items: center;
+  margin-bottom: 0;
+}
+
+/* The three ways to edit a deck */
+.views {
+  display: flex;
+  align-self: flex-start;
+  border: 3px solid var(--ink);
+  background: var(--paper);
+}
+
+.views label {
+  padding: 6px 14px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.views label:hover {
+  background: var(--hover);
+}
+
+.views label:has(:checked) {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.views label:has(:focus-visible) {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+
+/* Out of sight, but the keyboard can still reach it */
+.views input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
 }
 
 .field > span {
@@ -1127,6 +1225,20 @@ progress::-moz-progress-bar {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
   gap: 16px;
+}
+
+.fields.details {
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+}
+
+.section .fields {
+  grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+}
+
+/* As tall as what's in them */
+.section .fields textarea {
+  min-height: 4.4rem;
+  field-sizing: content;
 }
 
 .hint {
@@ -1187,23 +1299,38 @@ progress::-moz-progress-bar {
   accent-color: #fff;
 }
 
-.choices input[type="radio"] {
-  width: 18px;
-  height: 18px;
-  margin: 0;
-}
-
 .pane {
   display: flex;
   flex-direction: column;
   gap: 20px;
 }
 
+.suggester {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 24px;
+}
+
+.suggester > div {
+  flex: 1 1 300px;
+}
+
+.suggester h3 {
+  margin: 0 0 4px;
+  font-size: 1rem;
+}
+
+.suggester .hint {
+  margin-bottom: 0;
+}
+
 .suggestion-group {
   margin-top: 16px;
 }
 
-.suggestion-group h3 {
+.suggestion-group h4 {
   margin: 0 0 8px;
   font-size: 1rem;
 }
@@ -1228,8 +1355,14 @@ progress::-moz-progress-bar {
   color: var(--paper);
 }
 
+#ai {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 2px dashed var(--ink);
+}
+
 #ai .extras {
-  margin-bottom: 8px;
+  margin-top: 8px;
 }
 
 /* Rules from Claude, each with the reason for it */
@@ -1241,6 +1374,8 @@ progress::-moz-progress-bar {
   margin-top: 16px;
 }
 
+/* Nothing has been asked yet */
+.ai-panel:has(#ai-status:empty),
 .ai-panel[hidden],
 .ai-panel > [hidden],
 .ai-panel > :empty {
@@ -1308,10 +1443,33 @@ progress::-moz-progress-bar {
   font-weight: bold;
 }
 
-.delete {
-  margin-top: 40px;
-  padding-top: 20px;
+/* Stays in view while editing */
+.save-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  padding: 14px 0;
   border-top: var(--border);
+  background: var(--page);
+}
+
+html:has(.save-bar) {
+  scroll-padding-bottom: 100px;
+}
+
+button.delete {
+  margin-left: auto;
+  border-color: transparent;
+  background: none;
+  color: var(--muted);
+  font-weight: normal;
+  text-decoration: underline;
+}
+
+button.delete:hover:not(:disabled) {
+  border-color: var(--ink);
+  background: none;
+  color: var(--ink);
 }
 
 @media (max-width: 900px) {
@@ -1335,6 +1493,15 @@ progress::-moz-progress-bar {
 
   h1 {
     font-size: 1.6rem;
+  }
+
+  .section-note {
+    flex: none;
+  }
+
+  .save-bar > * {
+    padding: 8px 10px;
+    font-size: 0.875rem;
   }
 
   .deck-links {
