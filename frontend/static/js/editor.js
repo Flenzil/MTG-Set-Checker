@@ -240,6 +240,8 @@ editor.addEventListener('change', (event) => {
   if (hasTags(event.target)) checkSpelling();
 });
 
+addAutocomplete(['match-otag', 'exclude-otag', 'search', 'yaml'].map(field), editor.dataset.searchTags, checkSpelling);
+
 /* Preview */
 const preview = document.getElementById('preview-results');
 const previewStatus = document.getElementById('preview-status');

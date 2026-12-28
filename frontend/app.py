@@ -222,6 +222,11 @@ def check_tag():
     return jsonify(exists=tags.exists(tag, HEADERS), **tags.describe(tag, HEADERS))
 
 
+@app.route('/tags/search')
+def search_tags():
+    return jsonify(tags.search(request.args.get('q', ''), HEADERS))
+
+
 @app.route('/archidekt')
 def archidekt_decks():
     return render_archidekt(config.load().get('archidekt_user', ''))

@@ -99,6 +99,20 @@ class TagsTest(unittest.TestCase):
         self.assertEqual(tags.describe('mill-opponent', {})['description'], 'From Scryfall.')
         self.assertEqual(tags.describe('mill-self', {})['description'], '')
 
+    def test_search(self):
+        def names(text):
+            return [tag['name'] for tag in app.test_client().get('/tags/search', query_string={'q': text}).json]
+
+        self.assertEqual(names('mill'), ['mill', 'mill-opponent', 'mill-self'])
+        self.assertEqual(names('Mill S'), ['mill-self'])
+        self.assertEqual(names('self'), ['mill-self'])
+        self.assertEqual(names('+1/+1'), ['gains-pp-counters'])
+        self.assertEqual(names('gets big'), ['gains-pp-counters'])  # by its other name
+        self.assertEqual(names('pponent'), ['mill-opponent'])
+        self.assertEqual(names('unused'), [])
+        self.assertEqual(names(' '), [])
+        self.assertEqual(tags.search('mill', {}, limit=1), [{'name': 'mill', 'description': 'Ours.', 'cards': 3}])
+
     def test_describe(self):
         tags.load({})['mill']['description'] = 'See *also* [self mill](https://example.com/a).'
         self.assertEqual(tags.describe('Mill', {}), {'description': 'See also self mill.', 'cards': 3})

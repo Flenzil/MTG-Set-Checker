@@ -61,6 +61,30 @@ def exists(tag: str, headers: dict) -> bool:
     return name in _names(load(headers)) or checker.tag_exists(tag, headers)
 
 
+def search(text: str, headers: dict, limit: int = 8) -> list[dict]:
+    """Tags to suggest for one that's partly typed: best matches first, then the most used."""
+    text = slug(text)
+    if not text:
+        return []
+
+    def rank(name):
+        if name == text:
+            return 0
+        if name.startswith(text):
+            return 1
+        if f'-{text}' in name:
+            return 2
+        # Too short, and it's likely to be a coincidence: the 'pp' in 'opponent'
+        return 3 if text in name and len(text) > 2 else None
+
+    matches = []
+    for name, tag in load(headers).items():
+        ranks = [r for r in map(rank, (name, *tag['aliases'])) if r is not None]
+        if ranks:
+            matches.append((min(ranks), -tag['cards'], name))
+    return [{'name': name, **describe(name, headers)} for _, _, name in sorted(matches)[:limit]]
+
+
 def describe(tag: str, headers: dict) -> dict:
     """A tag's description, as plain text, and how many cards have it. Empty if it isn't on record."""
     name = '-'.join(tag.lower().split())

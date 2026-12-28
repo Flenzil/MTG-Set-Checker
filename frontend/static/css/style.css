@@ -317,6 +317,54 @@ dialog p {
   color: var(--muted);
 }
 
+/* Tags suggested while typing */
+#completions {
+  position: fixed;
+  z-index: 3;
+  width: min(440px, calc(100% - 12px));
+  max-height: 300px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  border: var(--border);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 0.875rem;
+  list-style: none;
+}
+
+#completions li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 12px;
+  padding: 6px 12px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+#completions span,
+#completions p {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+#completions p {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#completions li:hover {
+  background: var(--hover);
+}
+
+#completions [aria-selected="true"],
+#completions [aria-selected="true"] :is(span, p) {
+  background: var(--ink);
+  color: var(--paper);
+}
+
 /* Results */
 .notice {
   padding: 48px var(--gap);
