@@ -26,7 +26,7 @@ Searches are spaced out to respect [Scryfall's rate limits](https://scryfall.com
 "Find on Archidekt" on the Decks page lists a user's public Archidekt decks and which of your decks they are linked to. You can link the rest to decks you already have, all in one go, or add them as new decks with the name and colours filled in. "Suggest rules" in the editor offers the creature types and Scryfall tags that set a linked deck apart from your others. In the results of a linked deck, cards it already contains are faded and labelled. The username is remembered in config.yaml. This only reads from Archidekt, using an unofficial API that could change.
 
 ## Deck queries
-The Decks page lets you add, edit and delete decks with a form, a plain Scryfall search or YAML. Preview shows what a deck matches before you save it, and points out tags that no card has. It checks them against a record of every Scryfall tag, scryfall_tags.json, which is downloaded once a week. Decks are saved to deck_queries.yaml, changing only the lines of the deck you edited. Comments inside that deck are lost.
+The Decks page lets you add, edit and delete decks with a form, a plain Scryfall search or YAML. Preview shows what a deck matches before you save it, and points out tags that no card has, as do the deck list and results. It checks them against a record of every Scryfall tag, scryfall_tags.json, which is downloaded once a week. Decks are saved to deck_queries.yaml, changing only the lines of the deck you edited. Comments inside that deck are lost.
 
 You can also edit the file by hand. Each deck is either a set of fields, where a card needs to match any one of them:
 ```yaml

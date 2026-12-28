@@ -550,6 +550,15 @@ progress::-moz-progress-bar {
   overflow-wrap: anywhere;
 }
 
+.deck-list .deck-warning {
+  width: fit-content;
+  margin-top: 10px;
+  padding: 6px 10px;
+  border: 3px solid var(--ink);
+  color: var(--ink);
+  font-weight: bold;
+}
+
 .user-search {
   display: flex;
   flex-wrap: wrap;

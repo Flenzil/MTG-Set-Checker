@@ -66,14 +66,19 @@ def deck():
     return jsonify(
         count=len(result['cards']),
         html=render_template('cards.html', cards=result['cards'], selectable=True),
-        warnings=result['warnings'],
+        warnings=result['warnings'] + tags.warnings(decks[name], HEADERS),
     )
 
 
 @app.route('/decks')
 def decks():
     decks = [
-        {'name': name, 'query': checker.get_query(deck), 'archidekt': archidekt_id(deck)}
+        {
+            'name': name,
+            'query': checker.get_query(deck),
+            'archidekt': archidekt_id(deck),
+            'warnings': tags.warnings(deck, HEADERS),
+        }
         for name, deck in checker.load_decks().items()
     ]
     return render_template('decks.html', decks=decks, saved=request.args.get('saved'))
@@ -175,8 +180,7 @@ def preview_deck():
         total=result['total'],
         shown=len(result['cards']),
         html=render_template('cards.html', cards=result['cards']),
-        warnings=result['warnings'],
-        tags=checker.find_tags(deck),
+        warnings=result['warnings'] + tags.warnings(deck, HEADERS),
     )
 
 
@@ -185,9 +189,7 @@ def check_tag():
     tag = request.args.get('name', '')
     if not re.fullmatch(r'[\w-]+', tag):
         return jsonify(error='That is not a tag.'), 400
-    if tags.exists(tag, HEADERS):
-        return jsonify(exists=True)
-    return jsonify(exists=False, closest=tags.closest(tag, HEADERS))
+    return jsonify(exists=tags.exists(tag, HEADERS))
 
 
 @app.route('/archidekt')

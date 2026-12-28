@@ -36,6 +36,7 @@ class TagsTest(unittest.TestCase):
         for patcher in [
             patch.object(tags, 'TAGS_FILE', os.path.join(folder.name, 'tags.json')),
             patch.object(tags, '_tags', None),
+            patch.object(tags, '_check_after', 0.0),
             patch.object(checker, '_request', return_value={'data': [{'type': 'oracle_tags', 'jsonl_download_uri': 'x'}]}),
             patch.object(checker, 'tag_exists', return_value=False),
         ]:
@@ -84,10 +85,34 @@ class TagsTest(unittest.TestCase):
     def test_checking_a_tag(self):
         client = app.test_client()
         self.assertEqual(client.get('/tags?name=mill-self').json, {'exists': True})
-        self.assertEqual(client.get('/tags?name=mill-slef').json, {'exists': False, 'closest': 'mill-self'})
-        self.assertEqual(client.get('/tags?name=vehicle').json, {'exists': False, 'closest': None})
+        self.assertEqual(client.get('/tags?name=mill-slef').json, {'exists': False})
         checker.tag_exists.return_value = True  # added since the last download
         self.assertEqual(client.get('/tags?name=vehicle').json, {'exists': True})
+
+    def test_misspelled_tags_are_flagged(self):
+        deck = {'otag': ['mill', 'mill-slef', 'vehicle']}
+        messages = [
+            'No cards have the tag "mill-slef". Did you mean "mill-self"?',
+            'No cards have the tag "vehicle". Check its spelling.',
+        ]
+        client = app.test_client()
+        with (
+            patch.object(checker, 'load_decks', return_value={'Deck': deck}),
+            patch.object(checker, 'get_deck_cards', return_value={'cards': [], 'warnings': ['Other']}),
+            patch.object(checker, 'preview_deck', return_value={'cards': [], 'total': 0, 'warnings': []}),
+        ):
+            self.assertIn('Did you mean &#34;mill-self&#34;?', client.get('/decks').text)
+            self.assertEqual(client.get('/deck?name=Deck&set=x').json['warnings'], ['Other', *messages])
+            preview = client.post('/decks/preview', data={'mode': 'search', 'search': 'otag:mill-slef'})
+            self.assertEqual(preview.json['warnings'], messages[:1])
+
+            checker.tag_exists.side_effect = checker.RateLimited(5)
+            self.assertEqual(client.get('/decks').status_code, 200)
+
+    def test_no_warnings_without_a_record(self):
+        self.get.side_effect = requests.ConnectionError()
+        self.assertEqual(tags.warnings({'otag': 'mill-slef'}, {}), [])
+        checker.tag_exists.assert_not_called()
 
 
 if __name__ == '__main__':
