@@ -1,0 +1,74 @@
+/* For pages that load cards which can be selected: see card_list.html */
+const plural = (n, word) => `${n.toLocaleString()} ${word}${n === 1 ? '' : 's'}`;
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/* Get cards from our server. If Scryfall wants a break, count down in the status and then carry on */
+async function fetchCards(url, status) {
+  while (true) {
+    const response = await fetch(url);
+    const data = await response.json();
+    if (response.status !== 429) {
+      if (!response.ok) throw new Error(data.error);
+      return data;
+    }
+    for (let left = data.retry_after; left > 0; left--) {
+      status.textContent = `Scryfall asked us to slow down. Resuming in ${left}s`;
+      await sleep(1000);
+    }
+  }
+}
+
+/* Where each card is in the Archidekt deck that a section is linked to */
+async function fetchPlaces(section) {
+  try {
+    const response = await fetch(section.dataset.archidekt);
+    const places = await response.json();
+    if (!response.ok) throw new Error(places.error);
+    return places;
+  } catch (error) {
+    const message = section.querySelector('.archidekt-error');
+    message.textContent = `Cards already in this deck aren't marked. ${error.message}`;
+    message.hidden = false;
+    return {};
+  }
+}
+
+/* Label cards that are already in the linked Archidekt deck */
+function markOwnedCards(section, places) {
+  for (const card of section.querySelectorAll('.card:not(.is-owned)')) {
+    if (!Object.hasOwn(places, card.dataset.key)) continue;
+    const label = document.createElement('p');
+    label.className = 'owned';
+    label.textContent = `In ${places[card.dataset.key] ?? 'deck'}`;
+    card.classList.add('is-owned');
+    card.querySelector('.card-actions').append(label);
+  }
+}
+
+/* Selected cards become a list that can be pasted into Archidekt's deck editor */
+const selectedCards = (section) => [...section.querySelectorAll('.pick input:checked')];
+
+function showCardList(section, values) {
+  section.querySelector('.card-list').hidden = values.length === 0;
+  section.querySelector('.card-list textarea').value = values.join('\n');
+  section.querySelector('.copy').textContent = `Copy ${plural(values.length, 'card')}`;
+}
+
+async function copyCardList(section) {
+  const list = section.querySelector('.card-list textarea');
+  const button = section.querySelector('.copy');
+  try {
+    await navigator.clipboard.writeText(list.value);
+    button.textContent = 'Copied';
+  } catch {
+    // Clipboard access needs localhost or HTTPS, so leave the text ready to copy by hand
+    list.focus();
+    list.select();
+    button.textContent = 'Press Ctrl+C';
+  }
+}
+
+document.addEventListener('click', (event) => {
+  const button = event.target.closest('.copy');
+  if (button) copyCardList(button.closest('.deck'));
+});

@@ -1,0 +1,11 @@
+{# The selected cards, to copy into Archidekt #}
+{% macro card_list(name, archidekt_id) %}
+  <div class="card-list" hidden>
+    <textarea rows="3" readonly aria-label="Selected cards for {{ name }}"></textarea>
+    <button type="button" class="copy">Copy</button>
+    <button type="button" class="clear-cards secondary">Clear</button>
+    {% if archidekt_id %}
+      <a class="button secondary" href="https://archidekt.com/decks/{{ archidekt_id }}" target="_blank" rel="noopener">Open in Archidekt</a>
+    {% endif %}
+  </div>
+{% endmacro %}

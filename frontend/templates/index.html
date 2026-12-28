@@ -1,9 +1,11 @@
 {% extends 'base.html' %}
 {% from 'colours.html' import colour_strip %}
+{% from 'card_list.html' import card_list %}
 
 {% block title %}{% if selected %}{{ selected|map(attribute='name')|join(', ') }} | {% endif %}MTG Set Checker{% endblock %}
 
 {% block scripts %}
+<script src="{{ url_for('static', filename='js/results.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
 {% endblock %}
 
@@ -75,16 +77,9 @@
               </span>
             </summary>
             <ul class="warnings" hidden></ul>
-      <p class="archidekt-error" hidden></p>
+            <p class="archidekt-error" hidden></p>
             <ul class="cards"></ul>
-            <div class="card-list" hidden>
-              <textarea rows="3" readonly aria-label="Selected cards for {{ name }}"></textarea>
-              <button type="button" class="copy">Copy</button>
-              <button type="button" class="clear-cards secondary">Clear</button>
-        {% if archidekt_id %}
-          <a class="button secondary" href="https://archidekt.com/decks/{{ archidekt_id }}" target="_blank" rel="noopener">Open in Archidekt</a>
-        {% endif %}
-            </div>
+            {{ card_list(name, archidekt_id) }}
           </details>
         {% endfor %}
       </div>
