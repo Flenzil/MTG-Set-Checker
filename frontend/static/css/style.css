@@ -829,6 +829,84 @@ progress::-moz-progress-bar {
   margin-bottom: 20px;
 }
 
+/* What a deck is about */
+.theme {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 16px;
+  margin-bottom: 16px;
+}
+
+.theme-text,
+.deck-list .theme-text {
+  max-width: 80ch;
+  padding-left: 14px;
+  border-left: 6px solid var(--ink);
+  color: var(--ink);
+  font-size: 1rem;
+  font-style: italic;
+  overflow-wrap: anywhere;
+}
+
+.deck-list .theme-text {
+  margin: 8px 0;
+  padding-left: 10px;
+  border-left-width: 3px;
+  font-size: 0.9rem;
+}
+
+.theme button.theme-edit {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: normal;
+  text-decoration: underline;
+}
+
+.theme button.theme-edit:hover {
+  background: none;
+  color: var(--ink);
+  text-decoration-thickness: 3px;
+}
+
+.theme-form {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.theme-form textarea {
+  flex: 1 1 320px;
+}
+
+.theme-form p {
+  flex-basis: 100%;
+}
+
+.theme-form p:empty {
+  display: none;
+}
+
+.theme-form textarea,
+.theme-field textarea {
+  border-left-width: 9px;
+  font-style: italic;
+  field-sizing: content;
+  min-height: 4em;
+}
+
+.theme-field small {
+  display: block;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
 /* All of a deck's matches */
 .deck-title {
   display: flex;

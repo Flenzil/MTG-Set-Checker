@@ -1,0 +1,7 @@
+{# What a deck is about, which can be edited where it's shown. See deck_theme.js #}
+{% macro deck_theme(name, text) %}
+  <div class="theme" data-name="{{ name }}">
+    <p class="theme-text" {% if not text %}hidden{% endif %}>{{ text or '' }}</p>
+    <button type="button" class="theme-edit" aria-label="Edit the theme of {{ name }}">{{ 'Edit theme' if text else '+ Add a theme' }}</button>
+  </div>
+{% endmacro %}

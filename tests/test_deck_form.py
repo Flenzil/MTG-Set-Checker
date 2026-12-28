@@ -3,6 +3,7 @@ import unittest
 from werkzeug.datastructures import MultiDict
 
 from src import deck_form
+from src import mtg_set_checker as checker
 from src.deck_form import add_rule, blank_values, deck_from_values, values_from_deck, values_from_request
 from src.deck_store import DeckError
 
@@ -98,6 +99,20 @@ class DeckFormTest(unittest.TestCase):
         for text in ['(t:elf', 't:elf)', ')(', 'o:"a']:
             with self.subTest(text), self.assertRaises(DeckError):
                 deck_form.add_to_search(text, 'otag', 'mill')
+
+    def test_theme(self):
+        for rules in [{'type': 'elf'}, 't:elf or o:"draw two"', {'all': [{'type': 'elf'}, {'mv': 3}], 'exclude': {'type': 'wall'}}]:
+            for info in [{'theme': 'Evil: machines'}, {'archidekt': 5, 'theme': 'Evil: machines'}]:
+                deck = info | (rules if isinstance(rules, dict) else {'search': rules})
+                with self.subTest(deck):
+                    values = values_from_deck(deck)
+                    self.assertEqual(values['theme'], 'Evil: machines')
+                    self.assertNotIn('Evil', values['search'] + values['yaml'])
+                    self.assertEqual(deck_from_values(values), deck)
+                    self.assertNotIn('Evil', checker.get_query(deck))
+                    self.assertEqual(deck_from_values(values | {'theme': '', 'archidekt': ''}), rules)
+        self.assertEqual(deck_form.keep_fields({'theme': 'A', 'search': 't:elf'}, {'theme': 'B', 'type': 'elf'}), {'theme': 'A', 'type': 'elf'})
+        self.assertEqual(deck_form.tidy_theme('  Evil\r\n machines '), 'Evil machines')
 
     def test_add_exclusions(self):
         for before, after in [

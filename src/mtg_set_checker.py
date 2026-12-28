@@ -26,6 +26,9 @@ PREVIEW_CARDS = 20
 # Everything Scryfall calls the terms that we check the spelling of
 TERM_NAMES = {'otag': ('otag', 'oracletag', 'function'), 'keyword': ('keyword', 'kw')}
 
+# Parts of a deck that are about it, rather than what to search for
+INFO_FIELDS = ('archidekt', 'theme')
+
 _rate_lock = threading.Lock()
 _next_request = 0.0
 _blocked_until = 0.0
@@ -137,7 +140,7 @@ def build_terms(node):
         elif key == "any":
             terms.append("(" + " or ".join(build_query(x) for x in as_nodes(value)) + ")")
 
-        elif key in ('commander', 'exclude', 'prepend', 'append', 'archidekt'):
+        elif key in ('commander', 'exclude', 'prepend', 'append', *INFO_FIELDS):
             continue
 
         else:

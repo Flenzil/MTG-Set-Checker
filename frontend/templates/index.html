@@ -1,11 +1,13 @@
 {% extends 'base.html' %}
 {% from 'colours.html' import colour_strip %}
 {% from 'card_list.html' import card_list %}
+{% from 'theme.html' import deck_theme %}
 
 {% block title %}{% if selected %}{{ selected|map(attribute='name')|join(', ') }} | {% endif %}MTG Set Checker{% endblock %}
 
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/results.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/deck_theme.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
 {% endblock %}
 
@@ -90,6 +92,7 @@
                 <a href="{{ url_for('edit_deck', name=name) }}" aria-label="Edit {{ name }}">Edit</a>
               </span>
             </summary>
+            {% if themes[name] %}{{ deck_theme(name, themes[name]) }}{% endif %}
             <ul class="warnings" hidden></ul>
             <p class="archidekt-error" hidden></p>
             <ul class="cards"></ul>

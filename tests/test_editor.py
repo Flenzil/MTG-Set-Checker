@@ -102,6 +102,17 @@ class EditorTest(unittest.TestCase):
         for query in ['name=Gone&order=edhrec', 'name=Elves&order=rude', 'name=Elves&order=edhrec&page=0']:
             self.assertEqual(self.client.get(f'/decks/matches/cards?{query}').status_code, 400)
 
+    def test_theme(self):
+        response = self.client.post('/decks/theme', data={'name': 'Elves', 'theme': ' Tree\n<huggers> '})
+        self.assertEqual(response.json, {'theme': 'Tree <huggers>'})
+        for url in ['/decks', '/decks/matches?name=Elves', '/decks/edit?name=Elves']:
+            self.assertIn('Tree &lt;huggers&gt;', self.client.get(url).text)
+        self.assertEqual(self.client.post('/decks/theme', data={'name': 'Gone', 'theme': 'x'}).status_code, 400)
+
+        self.client.post('/decks/edit', data={
+            'name': 'Elves', 'original': 'Elves', 'version': self.version(), 'mode': 'search', 'search': 't:elf', 'theme': 'New'})
+        self.assertEqual(checker.load_decks()['Elves'], {'theme': 'New', 'type': 'elf'})
+
     def test_other_sites_cannot_submit(self):
         response = self.client.post('/decks/delete', headers={'Origin': 'https://example.com'})
         self.assertEqual(response.status_code, 403)

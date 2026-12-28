@@ -49,6 +49,13 @@
       <input type="text" name="archidekt" value="{{ values.archidekt }}" placeholder="Link or ID" autocomplete="off">
     </label>
 
+    <label class="field theme-field">
+      <span>Theme (optional)</span>
+      <textarea name="theme" rows="2" maxlength="{{ max_theme }}" autocomplete="off" placeholder="Evil machines and things that hate life">
+{{ values.theme }}</textarea>
+      <small>What the deck is about, in your own words. It's shown with the deck{% if ai_available %} and guides Claude's suggestions{% endif %}, but doesn't change what is searched for.</small>
+    </label>
+
     <div class="choices" role="radiogroup" aria-label="Edit as">
       {% for mode, label in [('form', 'Form'), ('search', 'Scryfall search'), ('yaml', 'YAML')] %}
         <label><input type="radio" name="mode" value="{{ mode }}" autocomplete="off" {% if values.mode == mode %}checked{% endif %}> {{ label }}</label>

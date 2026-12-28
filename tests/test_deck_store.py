@@ -99,6 +99,32 @@ class DeckStoreTest(unittest.TestCase):
                 deck_store.save_deck(*case)
         self.assertEqual(self.read(), DECKS)
 
+    def test_theme(self):
+        deck_store.set_theme('Elves', 'Tree: huggers')
+        self.assertEqual(self.read(), DECKS.replace(
+            '    type:   elf   # odd', "    theme: 'Tree: huggers'\n    type:   elf   # odd"))
+        deck_store.set_theme('Elves', 'Pointy "ears" # really')
+        self.assertEqual(checker.load_decks()['Elves'], {'theme': 'Pointy "ears" # really', 'type': 'elf'})
+        self.assertIn('# odd spacing', self.read())
+        deck_store.set_theme('Elves', '')
+        self.assertEqual(checker.load_decks()['Elves'], {'type': 'elf'})
+
+        deck_store.set_theme('Walls', 'Stay out')
+        self.assertEqual(checker.load_decks()['Walls'], {'theme': 'Stay out', 'search': 't:wall'})
+        self.assertEqual(checker.get_query(checker.load_decks()['Walls']), 't:wall')
+        deck_store.set_theme('Walls', '')
+        self.assertEqual(checker.load_decks()['Walls'], 't:wall')
+        deck_store.set_theme('Walls', '')  # nothing to change
+        with self.assertRaises(deck_store.DeckError):
+            deck_store.set_theme('Gone', 'x')
+
+    def test_theme_in_other_layouts(self):
+        for text in ['A: {type: elf}\nB: t:b\n', 'A:\n  theme: |\n    old\n    theme\n  type: elf\nB: t:b\n']:
+            with self.subTest(text):
+                self.write(text)
+                deck_store.set_theme('A', 'New')
+                self.assertEqual(checker.load_decks(), {'A': {'theme': 'New', 'type': 'elf'}, 'B': 't:b'})
+
 
 if __name__ == '__main__':
     unittest.main()

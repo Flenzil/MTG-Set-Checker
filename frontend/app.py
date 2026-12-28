@@ -54,6 +54,7 @@ def index():
         # Every deck is checked unless some are chosen
         decks={name: archidekt_id(deck) for name, deck in decks.items() if name in chosen or not chosen},
         colours={name: deck_form.colours(deck) for name, deck in decks.items()},
+        themes={name: theme(deck) for name, deck in decks.items()},
         extra_types=EXTRA_SET_TYPES,
         error=error,
     )
@@ -92,6 +93,7 @@ def decks():
             'query': checker.get_query(deck),
             'colours': deck_form.colours(deck),
             'archidekt': archidekt_id(deck),
+            'theme': theme(deck),
             'misspelled': spelling.misspelled(deck, HEADERS),
         }
         for name, deck in checker.load_decks().items()
@@ -112,6 +114,7 @@ def deck_matches():
         name=name,
         archidekt_id=archidekt_id(decks[name]),
         colours=deck_form.colours(decks[name]),
+        theme=theme(decks[name]),
         order=order if order in checker.ORDERS else 'edhrec',
     )
 
@@ -202,6 +205,17 @@ def delete_deck():
         values = deck_form.values_from_request(request.form)
         return render_editor(values, name=name, original=name, version=request.form.get('version'), error=str(e)), 400
     return redirect(url_for('decks'))
+
+
+@app.route('/decks/theme', methods=['POST'])
+def save_theme():
+    """Change what a saved deck says it's about."""
+    new = deck_form.tidy_theme(request.form.get('theme', ''))
+    try:
+        deck_store.set_theme(request.form.get('name', ''), new)
+    except deck_store.DeckError as e:
+        return jsonify(error=str(e)), 400
+    return jsonify(theme=new)
 
 
 @app.route('/decks/form-problem', methods=['POST'])
@@ -421,6 +435,10 @@ def render_archidekt(username, error=None):
 app.add_template_filter(archidekt.card_key)
 
 
+def theme(deck):
+    return deck.get('theme') if isinstance(deck, dict) else None
+
+
 def archidekt_id(deck):
     return deck.get('archidekt') if isinstance(deck, dict) else None
 
@@ -439,6 +457,7 @@ def render_editor(values, name='', original=None, version=None, error=None):
         saved_problem=problem['text'] if problem else '',
         colours=deck_form.COLOURS,
         fields=deck_form.FIELDS,
+        max_theme=deck_form.MAX_THEME,
         ai_available=assistant.is_available(),
         ai_enabled=assistant.is_enabled(),
     )

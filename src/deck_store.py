@@ -44,7 +44,9 @@ def check(deck) -> None:
     if isinstance(deck, dict):
         if not isinstance(deck.get('archidekt', 0), int):
             raise DeckError('The Archidekt ID needs to be a number.')
-        if 'search' in deck and (not isinstance(deck['search'], str) or set(deck) - {'archidekt', 'search'}):
+        if not isinstance(deck.get('theme', ''), str):
+            raise DeckError('The theme needs to be text.')
+        if 'search' in deck and (not isinstance(deck['search'], str) or set(deck) - {*checker.INFO_FIELDS, 'search'}):
             raise DeckError("A deck with a search can't have other rules as well.")
     try:
         query = checker.get_query(deck)
@@ -140,6 +142,39 @@ def _link(text: str, name: str, deck, archidekt_id: int) -> tuple[str, dict]:
     start = rules.value[0][0].start_mark
     line = f'archidekt: {archidekt_id}\n{" " * start.column}'
     return text[:start.index] + line + text[start.index:], {'archidekt': archidekt_id, **deck}
+
+
+def set_theme(name: str, theme: str) -> None:
+    """Change what a deck says it's about, or remove that if it's empty, leaving its rules as they are written."""
+    text, decks = _read()
+    if name not in decks:
+        raise DeckError(f'{name} is no longer in the deck file.')
+    old = decks[name]
+    if (old.get('theme') if isinstance(old, dict) else None) == (theme or None):
+        return
+    rules = {k: v for k, v in old.items() if k != 'theme'} if isinstance(old, dict) else {'search': old}
+    if theme:
+        deck = {'theme': theme, **rules}
+    else:
+        deck = rules['search'] if set(rules) == {'search'} else rules
+
+    root = yaml.compose(text, Loader=yaml.SafeLoader)
+    node = next(value for key, value in root.value if key.value == str(name))
+    current = None
+    if isinstance(node, yaml.MappingNode):
+        current = next((value for key, value in node.value if key.value == 'theme'), None)
+    if theme and isinstance(node, yaml.MappingNode) and not node.flow_style and (not current or current.style not in ('|', '>')):
+        if current:
+            start, end, new = current.start_mark.index, current.end_mark.index, dump(theme)
+        else:
+            first = node.value[0][0].start_mark
+            start = end = first.index
+            new = f'{dump({"theme": theme})}\n{" " * first.column}'
+    else:
+        check(deck)
+        start, end = _span(text, name)
+        new = dump({name: deck})
+    _write(text[:start] + new + text[end:], decks | {name: deck})
 
 
 def replace_term(name: str, field: str, old: str, new: str) -> None:

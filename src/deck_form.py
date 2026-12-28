@@ -28,6 +28,8 @@ CONSTRAINTS = {
     'order', 'direction', 'unique', 'prefer', 'include', 'display',
 }
 
+MAX_THEME = 1000
+
 COLOUR_NAMES = {
     'white': 'w', 'blue': 'u', 'black': 'b', 'red': 'r', 'green': 'g', 'colorless': 'c',
     'azorius': 'wu', 'dimir': 'ub', 'rakdos': 'br', 'gruul': 'rg', 'selesnya': 'gw',
@@ -48,13 +50,15 @@ def blank_values() -> dict:
         'yaml': '',
         'simple': True,
         'archidekt': '',
+        'theme': '',
     }
 
 
 def values_from_deck(deck) -> dict:
     values = blank_values()
-    archidekt_id, deck = _split_archidekt(deck)
-    values['archidekt'] = str(archidekt_id or '')
+    info, deck = _split_info(deck)
+    values['archidekt'] = str(info.get('archidekt', ''))
+    values['theme'] = info.get('theme', '')
     values['search'] = checker.get_query(deck)
     values['yaml'] = deck_store.dump(deck)
     if isinstance(deck, str):
@@ -84,21 +88,22 @@ def values_from_request(form) -> dict:
     values['search'] = form.get('search', '')
     values['yaml'] = form.get('yaml', '')
     values['archidekt'] = form.get('archidekt', '').strip()
+    values['theme'] = tidy_theme(form.get('theme', ''))
     return values
 
 
 def deck_from_values(values: dict):
     """The deck described by the values, or None if it has no rules."""
-    archidekt_id, rules = _split_archidekt(_rules_from_values(values))
+    info, rules = _split_info(_rules_from_values(values))
     if values['archidekt']:
-        archidekt_id = parse_archidekt(values['archidekt'])
-    if not rules or not archidekt_id:
-        return rules or None
-    if isinstance(rules, str):
-        rules = {'search': rules}
-    elif not isinstance(rules, dict):
-        return rules
-    return {'archidekt': archidekt_id, **rules}
+        info['archidekt'] = parse_archidekt(values['archidekt'])
+    if values['theme']:
+        info['theme'] = values['theme']
+    return _join_info(info, rules)
+
+
+def tidy_theme(text: str) -> str:
+    return ' '.join(text.split())[:MAX_THEME].strip()
 
 
 def add_rule(values: dict, field: str, value: str, exclude: bool = False) -> str:
@@ -135,18 +140,18 @@ def _with_value(node: dict, field: str, value: str):
 
 def keep_fields(deck, previous):
     """The deck, as separate fields if it's a search that can be and the previous version was too."""
-    archidekt_id, rules = _split_archidekt(deck)
-    if not isinstance(rules, str) or not isinstance(_split_archidekt(previous)[1], dict):
+    info, rules = _split_info(deck)
+    if not isinstance(rules, str) or not isinstance(_split_info(previous)[1], dict):
         return deck
     fields = search_fields.from_search(rules)
     if not fields:
         return deck
-    return {'archidekt': archidekt_id, **fields} if archidekt_id else fields
+    return _join_info(info, fields)
 
 
 def form_problem(deck) -> dict | None:
     """Why the form can't show a deck, or None if it can. Includes a corrected search if there's a likely one."""
-    _, rules = _split_archidekt(deck)
+    _, rules = _split_info(deck)
     try:
         deck_store.check(rules)
     except deck_store.DeckError as e:
@@ -254,14 +259,25 @@ def _is_constraint(term: str) -> bool:
     return term.startswith('-') or bool(key and key[0] in CONSTRAINTS)
 
 
-def _split_archidekt(deck) -> tuple:
-    """Separate a deck's Archidekt ID from its rules."""
+def _split_info(deck) -> tuple:
+    """Separate what a deck is about, like its Archidekt ID, from its rules."""
     if not isinstance(deck, dict):
-        return None, deck
-    rules = {key: value for key, value in deck.items() if key != 'archidekt'}
+        return {}, deck
+    info = {key: deck[key] for key in checker.INFO_FIELDS if deck.get(key)}
+    rules = {key: value for key, value in deck.items() if key not in checker.INFO_FIELDS}
     if set(rules) == {'search'}:
         rules = rules['search']
-    return deck.get('archidekt'), rules
+    return info, rules
+
+
+def _join_info(info: dict, rules):
+    if not rules or not info:
+        return rules or None
+    if isinstance(rules, str):
+        rules = {'search': rules}
+    elif not isinstance(rules, dict):
+        return rules
+    return {key: info[key] for key in checker.INFO_FIELDS if key in info} | rules
 
 
 def parse_archidekt(text: str) -> int:
