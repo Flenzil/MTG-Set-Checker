@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}MTG Set Checker{% endblock %}</title>
+    <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <script src="{{ url_for('static', filename='js/nav.js') }}" defer></script>
     <script src="{{ url_for('static', filename='js/dialog.js') }}" defer></script>
@@ -17,6 +18,7 @@
         <a id="sets-link" href="{{ url_for('index') }}" {% if request.endpoint == 'index' %}aria-current="page"{% endif %}>Sets</a>
         <a href="{{ url_for('decks') }}" {% if request.endpoint != 'index' %}aria-current="page"{% endif %}>Decks</a>
       </nav>
+      <button type="button" id="theme" class="secondary">Dark mode</button>
     </header>
     {% block content %}{% endblock %}
   </body>

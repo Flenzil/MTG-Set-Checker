@@ -18,6 +18,16 @@
   --colourless: #c9c5c0;
 }
 
+.dark {
+  color-scheme: dark;
+  --ink: #f2eee6;
+  --paper: #211f1d;
+  --muted: #b5afa6;
+  --hover: #37332f;
+  --page: #161513;
+  --warning: #54471a;
+}
+
 * {
   box-sizing: border-box;
   font-family: "FreeMono", monospace;
@@ -94,6 +104,12 @@ h2 {
   text-decoration: underline;
   text-decoration-thickness: 3px;
   text-underline-offset: 6px;
+}
+
+#theme {
+  margin-left: auto;
+  padding: 3px 12px;
+  font-size: 0.875rem;
 }
 
 /* Layout */
@@ -195,8 +211,14 @@ input[type="checkbox"] {
   color: var(--paper);
 }
 
-.set:has(:checked) img {
+/* The icons are black */
+.set:has(:checked) img,
+.dark .set img {
   filter: invert(1);
+}
+
+.dark .set:has(:checked) img {
+  filter: none;
 }
 
 .set:has(:checked) input {
@@ -786,12 +808,20 @@ progress::-moz-progress-bar {
 .choices label:has([value="g"]:checked) { background: var(--green); }
 .choices label:has([value="c"]:checked) { background: var(--colourless); }
 
-.choices label:has([name="colour"]:not([value="b"]):checked) {
-  color: var(--ink);
+.choices label:has([name="colour"]:checked) {
+  color: #000;
 }
 
-.choices [name="colour"]:not([value="b"]):checked {
-  accent-color: var(--ink);
+.choices label:has([value="b"]:checked) {
+  color: #fff;
+}
+
+.choices [name="colour"]:checked {
+  accent-color: #000;
+}
+
+.choices [value="b"]:checked {
+  accent-color: #fff;
 }
 
 .choices input[type="radio"] {
