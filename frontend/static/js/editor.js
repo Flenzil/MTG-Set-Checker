@@ -47,12 +47,15 @@ async function switchMode(next) {
       fillViews(values);
       staleViews = false;
     } catch (error) {
-      showMessage(error.message);
+      showDialog({ title: "Can't change view yet", text: error.message });
       return;
     }
   }
   if (next === 'form' && field('simple').value === 'false') {
-    showMessage("This deck has rules the form can't show. Edit it as a search or YAML instead.");
+    showDialog({
+      title: "The form can't show this deck",
+      text: 'It has rules that are too detailed for the form. You can keep editing it as a search or YAML.',
+    });
     return;
   }
   showMode(next);
