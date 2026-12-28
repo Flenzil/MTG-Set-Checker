@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 from frontend.app import app
 from src import archidekt, suggestions
+from src import mtg_set_checker as checker
 
 
 def profile(size=10, types=None, **tags):
@@ -44,6 +45,19 @@ class SuggestionsTest(unittest.TestCase):
         archidekt.get_profile.reset_mock()
         suggestions.suggest(1, [2, 3], {})
         self.assertEqual([call.args[0] for call in archidekt.get_profile.call_args_list], [1])
+
+    def test_closest_tag(self):
+        self.assertIsNone(suggestions.closest_tag('typcal-elf'))  # nothing to go on yet
+        suggestions.suggest(1, [], {})
+        self.assertEqual(suggestions.closest_tag('typcal-elf'), 'typal-elf')
+        self.assertIsNone(suggestions.closest_tag('vehicle'))
+
+        client = app.test_client()
+        with patch.object(checker, 'tag_exists', side_effect=lambda tag, headers: tag == 'typal-elf'):
+            self.assertEqual(client.get('/tags?name=typcal-elf').json, {'exists': False, 'closest': 'typal-elf'})
+            self.assertEqual(client.get('/tags?name=typal-elf').json, {'exists': True})
+        with patch.object(checker, 'tag_exists', return_value=False):
+            self.assertIsNone(client.get('/tags?name=typcal-elf').json['closest'])
 
     def test_unreadable_decks_are_skipped(self):
         self.profiles[2] = archidekt.DeckNotFound('private')

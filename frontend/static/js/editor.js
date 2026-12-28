@@ -161,7 +161,8 @@ async function checkTags(tags, warnings, isCurrent) {
       const data = await lookUpTag(tag);
       if (!isCurrent()) return;
       if (!data.exists) {
-        found.push(`No cards have the tag "${tag}". Check its spelling.`);
+        const advice = data.closest ? `Did you mean "${data.closest}"?` : 'Check its spelling.';
+        found.push(`No cards have the tag "${tag}". ${advice}`);
         showWarnings(preview, found);
       }
     } catch (error) {

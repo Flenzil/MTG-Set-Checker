@@ -173,7 +173,13 @@ def check_tag():
     tag = request.args.get('name', '')
     if not re.fullmatch(r'[\w-]+', tag):
         return jsonify(error='That is not a tag.'), 400
-    return jsonify(exists=checker.tag_exists(tag, HEADERS))
+    if checker.tag_exists(tag, HEADERS):
+        return jsonify(exists=True)
+
+    closest = suggestions.closest_tag(tag)
+    if closest and not checker.tag_exists(closest, HEADERS):
+        closest = None
+    return jsonify(exists=False, closest=closest)
 
 
 @app.route('/archidekt')
