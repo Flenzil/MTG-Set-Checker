@@ -3,6 +3,7 @@
 {% block title %}{{ original or 'New deck' }} | MTG Set Checker{% endblock %}
 
 {% block scripts %}
+<script src="{{ url_for('static', filename='js/tooltip.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/editor.js') }}" defer></script>
 {% endblock %}
 

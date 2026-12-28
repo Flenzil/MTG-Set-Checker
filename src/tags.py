@@ -58,6 +58,18 @@ def exists(tag: str, headers: dict) -> bool:
     return name in _names(load(headers)) or checker.tag_exists(tag, headers)
 
 
+def describe(tag: str, headers: dict) -> dict:
+    """A tag's description, as plain text, and how many cards have it. Empty if it isn't on record."""
+    name = '-'.join(tag.lower().split())
+    tags = load(headers)
+    record = tags.get(name) or next((tag for tag in tags.values() if name in tag['aliases']), None)
+    if not record:
+        return {}
+    text = re.sub(r'\[([^\]]+)\]\([^)]*\)', r'\1', record['description'])  # links
+    text = re.sub(r'(\*{1,2})(\S(?:.*?\S)?)\1', r'\2', text)  # italics and bold
+    return {'description': text, 'cards': record['cards']}
+
+
 def closest(tag: str, headers: dict) -> str | None:
     """The most similar tag, for fixing typos."""
     matches = difflib.get_close_matches(slug(tag), _names(load(headers)), n=1, cutoff=0.8)

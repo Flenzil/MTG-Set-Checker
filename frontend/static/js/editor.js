@@ -105,6 +105,8 @@ const suggestButton = document.getElementById('suggest');
 const suggestStatus = document.getElementById('suggest-status');
 const lines = (name) => field(name).value.split('\n').map((line) => line.trim().toLowerCase()).filter(Boolean);
 
+const countCards = (count) => `${count.toLocaleString()} ${count === 1 ? 'card' : 'cards'}`;
+
 /* Whether a rule is already in the view being edited */
 function hasRule(name, value) {
   if (mode === 'yaml') return field('yaml').value.toLowerCase().split(/[^\w-]+/).includes(value);
@@ -127,12 +129,12 @@ async function addRule(name, value) {
   box.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
-function addSuggestion(name, { value, count }) {
+function addSuggestion(name, { value, count }, about = []) {
   const group = editor.querySelector(`.suggestion-group[data-field="${name}"]`);
   const button = document.createElement('button');
   button.type = 'button';
   button.textContent = `+ ${value} (${count})`;
-  button.title = `${count} cards in the deck`;
+  addTooltip(button, [...about, `${countCards(count)} in this deck.`]);
   button.addEventListener('click', async () => {
     // One at a time, as each addition builds on the last
     const buttons = editor.querySelectorAll('.suggestions button');
@@ -177,8 +179,12 @@ async function suggestRules() {
     let shown = 0;
     for (const tag of found.otag.filter(isNew('otag'))) {
       if (shown === SUGGESTED_TAGS) break;
-      if ((await lookUpTag(tag.value)).exists) {
-        addSuggestion('otag', tag);
+      const { exists, description, cards } = await lookUpTag(tag.value);
+      if (exists) {
+        addSuggestion('otag', tag, [
+          description || 'Scryfall has no description of this tag.',
+          ...(cards ? [`${countCards(cards)} in Magic.`] : []),
+        ]);
         shown++;
       }
     }

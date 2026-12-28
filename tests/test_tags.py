@@ -86,10 +86,16 @@ class TagsTest(unittest.TestCase):
 
     def test_checking_a_tag(self):
         client = app.test_client()
-        self.assertEqual(client.get('/tags?name=mill-self').json, {'exists': True})
+        self.assertEqual(client.get('/tags?name=mill-self').json, {'exists': True, 'description': '', 'cards': 2})
         self.assertEqual(client.get('/tags?name=mill-slef').json, {'exists': False})
         checker.tag_exists.return_value = True  # added since the last download
         self.assertEqual(client.get('/tags?name=vehicle').json, {'exists': True})
+
+    def test_describe(self):
+        tags.load({})['mill']['description'] = 'See *also* [self mill](https://example.com/a).'
+        self.assertEqual(tags.describe('Mill', {}), {'description': 'See also self mill.', 'cards': 3})
+        self.assertEqual(tags.describe('gets-bigger', {})['cards'], 1)
+        self.assertEqual(tags.describe('vehicle', {}), {})
 
     def test_misspelled_tags_are_flagged(self):
         deck = {'otag': ['mill', 'mill-slef', 'vehicle']}

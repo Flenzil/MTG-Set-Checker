@@ -219,7 +219,7 @@ def check_tag():
     tag = request.args.get('name', '')
     if not re.fullmatch(r'[\w-]+', tag):
         return jsonify(error='That is not a tag.'), 400
-    return jsonify(exists=tags.exists(tag, HEADERS))
+    return jsonify(exists=tags.exists(tag, HEADERS), **tags.describe(tag, HEADERS))
 
 
 @app.route('/archidekt')

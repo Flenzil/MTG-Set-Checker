@@ -297,6 +297,26 @@ dialog p {
   margin-top: 20px;
 }
 
+/* Floating notes */
+#tooltip {
+  position: fixed;
+  z-index: 3;
+  width: max-content;
+  max-width: min(420px, calc(100% - 16px));
+  padding: 10px 14px;
+  border: var(--border);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
+#tooltip p + p {
+  margin-top: 4px;
+  color: var(--muted);
+}
+
 /* Results */
 .notice {
   padding: 48px var(--gap);
