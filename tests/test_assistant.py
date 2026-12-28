@@ -32,7 +32,7 @@ class AssistantTest(unittest.TestCase):
             patch.object(archidekt, 'get_cards', return_value=CARDS),
             patch.object(checker, 'tag_exists', return_value=False),
             patch.object(checker, 'keyword_exists', return_value=False),
-            patch.object(tags._record, 'data', {'repeatable-scry': tag, 'rare': tag | {'cards': 2}}),
+            patch.object(tags.oracle.record, 'data', {'repeatable-scry': tag, 'rare': tag | {'cards': 2}}),
             patch.object(keywords._record, 'data', ['Landfall']),
             patch.object(card_lists._types, 'data', {'kraken': ['creature']}),
         ]:

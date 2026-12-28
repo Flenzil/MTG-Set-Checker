@@ -109,7 +109,7 @@ def suggest(name: str, deck_id: int | None, rules, theme: str, headers: dict) ->
 def _describe(name: str, cards: list[dict], rules, theme: str, headers: dict) -> str:
     """Everything Claude needs to know, with what stays the same between decks first."""
     tag_names = [
-        tag_name for tag_name, tag in sorted(tags.load(headers).items())
+        tag_name for tag_name, tag in sorted(tags.oracle.load(headers).items())
         if tag['cards'] >= MIN_TAG_CARDS and not suggestions.GENERIC.fullmatch(tag_name)
     ]
     commanders = [_card_text(card) for card in cards if card['commander']]
@@ -169,7 +169,7 @@ def _check(rules: list[dict], headers: dict) -> list[dict]:
             # Couldn't look it up, which only makes names suspicious, as they should be on record
             value = text if rule['field'] == 'oracle' else None
         if value:
-            about = tags.describe(value, headers) if rule['field'] == 'otag' else {}
+            about = tags.oracle.describe(value, headers) if rule['field'] == 'otag' else {}
             checked.setdefault((rule['field'], value), rule | {'value': value} | about)
     return list(checked.values())
 
@@ -177,7 +177,7 @@ def _check(rules: list[dict], headers: dict) -> list[dict]:
 def _check_value(field: str, value: str, headers: dict) -> str | None:
     if field == 'otag':
         value = tags.slug(value)
-        return value if tags.exists(value, headers) else tags.closest(value, headers)
+        return value if tags.oracle.exists(value, headers) else tags.oracle.closest(value, headers)
     if field == 'keyword':
         return value.lower() if keywords.exists(value, headers) else keywords.closest(value, headers)
     if field == 'type':

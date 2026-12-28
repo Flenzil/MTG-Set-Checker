@@ -3,7 +3,7 @@ from src import keywords, tags
 from src import mtg_set_checker as checker
 
 RECORDS = {
-    'otag': (tags, 'No cards have the tag "{}".'),
+    'otag': (tags.oracle, 'No cards have the tag "{}".'),
     'keyword': (keywords, 'There is no keyword "{}".'),
 }
 

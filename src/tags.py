@@ -20,73 +20,75 @@ def slug(tag: str) -> str:
     return re.sub(r'[^a-z0-9]+', '-', tag).strip('-')
 
 
-def load(headers: dict) -> dict[str, dict]:
-    """Every tag that any card has, by name. Each has a description, other names and a card count."""
-    return _record.load(headers)
+class TagList:
+    """Every tag of one kind."""
 
+    def __init__(self, kind: str, filename: str):
+        self.kind = kind
+        self.record = Record(filename, self._download)
 
-def exists(tag: str, headers: dict) -> bool:
-    """Whether any card has a tag. Ones that aren't on record are looked up, in case they're new."""
-    name = '-'.join(tag.lower().split())  # Scryfall allows either
-    return name in _names(load(headers)) or checker.tag_exists(tag, headers)
+    def load(self, headers: dict) -> dict[str, dict]:
+        """Every tag that any card has, by name. Each has a description, other names and a card count."""
+        return self.record.load(headers)
 
+    def exists(self, tag: str, headers: dict) -> bool:
+        """Whether any card has a tag. Ones that aren't on record are looked up, in case they're new."""
+        name = '-'.join(tag.lower().split())  # Scryfall allows either
+        return name in _names(self.load(headers)) or checker.tag_exists(tag, headers)
 
-def search(text: str, headers: dict) -> list[dict]:
-    """Tags to suggest for one that's partly typed: best matches first, then the most used."""
-    ends_word = text.endswith(('-', ' '))
-    text = slug(text)
-    if not text:
-        return []
-    if ends_word:
-        text += '-'  # so 'counter-' doesn't match 'counterspell'
+    def search(self, text: str, headers: dict) -> list[dict]:
+        """Tags to suggest for one that's partly typed: best matches first, then the most used."""
+        ends_word = text.endswith(('-', ' '))
+        text = slug(text)
+        if not text:
+            return []
+        if ends_word:
+            text += '-'  # so 'counter-' doesn't match 'counterspell'
 
-    def rank(name):
-        if name == text:
-            return 0
-        if name.startswith(text):
-            return 1
-        if f'-{text}' in name:
-            return 2
-        # Too short, and it's likely to be a coincidence: the 'pp' in 'opponent'
-        return 3 if text in name and len(text) > 2 else None
+        def rank(name):
+            if name == text:
+                return 0
+            if name.startswith(text):
+                return 1
+            if f'-{text}' in name:
+                return 2
+            # Too short, and it's likely to be a coincidence: the 'pp' in 'opponent'
+            return 3 if text in name and len(text) > 2 else None
 
-    matches = []
-    for name, tag in load(headers).items():
-        ranks = [r for r in map(rank, (name, *tag['aliases'])) if r is not None]
-        if ranks:
-            matches.append((min(ranks), -tag['cards'], name))
-    return [{'name': name, **describe(name, headers)} for _, _, name in sorted(matches)]
+        matches = []
+        for name, tag in self.load(headers).items():
+            ranks = [r for r in map(rank, (name, *tag['aliases'])) if r is not None]
+            if ranks:
+                matches.append((min(ranks), -tag['cards'], name))
+        return [{'name': name, **self.describe(name, headers)} for _, _, name in sorted(matches)]
 
+    def describe(self, tag: str, headers: dict) -> dict:
+        """A tag's description, as plain text, and how many cards have it. Empty if it isn't on record."""
+        name = '-'.join(tag.lower().split())
+        tags = self.load(headers)
+        record = tags.get(name) or next((tag for tag in tags.values() if name in tag['aliases']), None)
+        if not record:
+            return {}
+        text = re.sub(r'\[([^\]]+)\]\([^)]*\)', r'\1', record['description'])  # links
+        text = re.sub(r'(\*{1,2})(\S(?:.*?\S)?)\1', r'\2', text)  # italics and bold
+        return {'description': text, 'cards': record['cards']}
 
-def describe(tag: str, headers: dict) -> dict:
-    """A tag's description, as plain text, and how many cards have it. Empty if it isn't on record."""
-    name = '-'.join(tag.lower().split())
-    tags = load(headers)
-    record = tags.get(name) or next((tag for tag in tags.values() if name in tag['aliases']), None)
-    if not record:
-        return {}
-    text = re.sub(r'\[([^\]]+)\]\([^)]*\)', r'\1', record['description'])  # links
-    text = re.sub(r'(\*{1,2})(\S(?:.*?\S)?)\1', r'\2', text)  # italics and bold
-    return {'description': text, 'cards': record['cards']}
+    def closest(self, tag: str, headers: dict) -> str | None:
+        """The most similar tag, for fixing typos."""
+        matches = difflib.get_close_matches(slug(tag), _names(self.load(headers)), n=1, cutoff=0.8)
+        return matches[0] if matches else None
 
-
-def closest(tag: str, headers: dict) -> str | None:
-    """The most similar tag, for fixing typos."""
-    matches = difflib.get_close_matches(slug(tag), _names(load(headers)), n=1, cutoff=0.8)
-    return matches[0] if matches else None
+    def _download(self, headers: dict) -> dict[str, dict]:
+        files = checker._request(f'{checker.API}/bulk-data', headers)['data']
+        url = next(file['jsonl_download_uri'] for file in files if file['type'] == self.kind)
+        response = requests.get(url, headers=headers, timeout=60)
+        response.raise_for_status()
+        lines = gzip.decompress(response.content).decode().splitlines()
+        return _summarise([json.loads(line) for line in lines if line.strip()])
 
 
 def _names(tags: dict[str, dict]) -> set[str]:
     return set(tags).union(*(tag['aliases'] for tag in tags.values()))
-
-
-def _download(headers: dict) -> dict[str, dict]:
-    files = checker._request(f'{checker.API}/bulk-data', headers)['data']
-    url = next(file['jsonl_download_uri'] for file in files if file['type'] == 'oracle_tags')
-    response = requests.get(url, headers=headers, timeout=60)
-    response.raise_for_status()
-    lines = gzip.decompress(response.content).decode().splitlines()
-    return _summarise([json.loads(line) for line in lines if line.strip()])
 
 
 def _summarise(records: list[dict]) -> dict[str, dict]:
@@ -119,4 +121,4 @@ def _summarise(records: list[dict]) -> dict[str, dict]:
     return tags
 
 
-_record = Record('scryfall_tags.json', _download)
+oracle = TagList('oracle_tags', 'scryfall_tags.json')

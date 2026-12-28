@@ -36,10 +36,10 @@ class TagsTest(unittest.TestCase):
             json.dump({'mill': 'Ours.', 'mill-opponent': 'Not needed.'}, f)
         body = '\n'.join(json.dumps(r) for r in RECORDS).encode()
         for patcher in [
-            patch.object(tags._record, 'path', os.path.join(folder.name, 'tags.json')),
+            patch.object(tags.oracle.record, 'path', os.path.join(folder.name, 'tags.json')),
             patch.object(tags, 'DESCRIPTIONS_FILE', os.path.join(folder.name, 'ours.json')),
-            patch.object(tags._record, 'data', None),
-            patch.object(tags._record, 'check_after', 0.0),
+            patch.object(tags.oracle.record, 'data', None),
+            patch.object(tags.oracle.record, 'check_after', 0.0),
             patch.object(checker, '_request', return_value={'data': [{'type': 'oracle_tags', 'jsonl_download_uri': 'x'}]}),
             patch.object(checker, 'tag_exists', return_value=False),
         ]:
@@ -50,42 +50,42 @@ class TagsTest(unittest.TestCase):
         self.addCleanup(patcher.stop)
 
     def forget(self):
-        tags._record.data = None
+        tags.oracle.record.data = None
 
     def test_record(self):
-        self.assertEqual({name: tag['cards'] for name, tag in tags.load({}).items()}, {
+        self.assertEqual({name: tag['cards'] for name, tag in tags.oracle.load({}).items()}, {
             'mill': 3, 'mill-self': 2, 'mill-opponent': 2, 'gains-pp-counters': 1})
         for name in ['mill', 'Mill', 'gains-pp-counters', 'gains-p1-p1-counters', 'gets-bigger', 'mill self']:
-            self.assertTrue(tags.exists(name, {}), name)
-        self.assertFalse(tags.exists('unused', {}))
-        self.assertEqual(tags.closest('mill slef', {}), 'mill-self')
-        self.assertEqual(tags.closest('gains +1/+1 counters', {}), 'gains-pp-counters')
+            self.assertTrue(tags.oracle.exists(name, {}), name)
+        self.assertFalse(tags.oracle.exists('unused', {}))
+        self.assertEqual(tags.oracle.closest('mill slef', {}), 'mill-self')
+        self.assertEqual(tags.oracle.closest('gains +1/+1 counters', {}), 'gains-pp-counters')
 
     def test_downloaded_once_a_week(self):
-        tags.load({})
-        tags.load({})
+        tags.oracle.load({})
+        tags.oracle.load({})
         self.forget()
-        tags.load({})
+        tags.oracle.load({})
         self.assertEqual(self.get.call_count, 1)
 
-        os.utime(tags._record.path, (0, 0))
+        os.utime(tags.oracle.record.path, (0, 0))
         self.forget()
-        tags.load({})
+        tags.oracle.load({})
         self.assertEqual(self.get.call_count, 2)
 
     def test_download_failure(self):
         self.get.side_effect = requests.ConnectionError()
-        self.assertEqual(tags.load({}), {})
-        self.assertIsNone(tags.closest('mil', {}))
+        self.assertEqual(tags.oracle.load({}), {})
+        self.assertIsNone(tags.oracle.closest('mil', {}))
         self.assertEqual(self.get.call_count, 1)  # doesn't keep retrying
 
         self.get.side_effect = None
         self.forget()
-        tags.load({})
-        os.utime(tags._record.path, (0, 0))
+        tags.oracle.load({})
+        os.utime(tags.oracle.record.path, (0, 0))
         self.get.side_effect = requests.ConnectionError()
         self.forget()
-        self.assertIn('mill', tags.load({}))
+        self.assertIn('mill', tags.oracle.load({}))
 
     def test_checking_a_tag(self):
         client = app.test_client()
@@ -95,9 +95,9 @@ class TagsTest(unittest.TestCase):
         self.assertEqual(client.get('/tags?name=vehicle').json, {'exists': True})
 
     def test_missing_descriptions_are_filled_in(self):
-        self.assertEqual(tags.describe('mill', {})['description'], 'Ours.')
-        self.assertEqual(tags.describe('mill-opponent', {})['description'], 'From Scryfall.')
-        self.assertEqual(tags.describe('mill-self', {})['description'], '')
+        self.assertEqual(tags.oracle.describe('mill', {})['description'], 'Ours.')
+        self.assertEqual(tags.oracle.describe('mill-opponent', {})['description'], 'From Scryfall.')
+        self.assertEqual(tags.oracle.describe('mill-self', {})['description'], '')
 
     def test_search(self):
         def names(text):
@@ -114,13 +114,13 @@ class TagsTest(unittest.TestCase):
         self.assertEqual(names('pponent'), ['mill-opponent'])
         self.assertEqual(names('unused'), [])
         self.assertEqual(names(' '), [])
-        self.assertEqual(tags.search('mill', {})[:1], [{'name': 'mill', 'description': 'Ours.', 'cards': 3}])
+        self.assertEqual(tags.oracle.search('mill', {})[:1], [{'name': 'mill', 'description': 'Ours.', 'cards': 3}])
 
     def test_describe(self):
-        tags.load({})['mill']['description'] = 'See *also* [self mill](https://example.com/a).'
-        self.assertEqual(tags.describe('Mill', {}), {'description': 'See also self mill.', 'cards': 3})
-        self.assertEqual(tags.describe('gets-bigger', {})['cards'], 1)
-        self.assertEqual(tags.describe('vehicle', {}), {})
+        tags.oracle.load({})['mill']['description'] = 'See *also* [self mill](https://example.com/a).'
+        self.assertEqual(tags.oracle.describe('Mill', {}), {'description': 'See also self mill.', 'cards': 3})
+        self.assertEqual(tags.oracle.describe('gets-bigger', {})['cards'], 1)
+        self.assertEqual(tags.oracle.describe('vehicle', {}), {})
 
     def test_misspelled_tags_are_flagged(self):
         deck = {'otag': ['mill', 'mill-slef', 'vehicle']}
@@ -151,7 +151,7 @@ class TagsTest(unittest.TestCase):
             self.assertEqual(client.get('/decks').status_code, 200)
 
     def test_fix_tag(self):
-        path = os.path.join(os.path.dirname(tags._record.path), 'decks.yaml')
+        path = os.path.join(os.path.dirname(tags.oracle.record.path), 'decks.yaml')
         before = 'mill-slef deck:\n  # mine\n  otag:   [mill, mill-slef]\n\nOther: otag:mill-slef otag:mill-slef-x\n'
         with open(path, 'w') as f:
             f.write(before)

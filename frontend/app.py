@@ -331,12 +331,12 @@ def check_tag():
     tag = request.args.get('name', '')
     if not re.fullmatch(r'[\w-]+', tag):
         return jsonify(error='That is not a tag.'), 400
-    return jsonify(exists=tags.exists(tag, HEADERS), **tags.describe(tag, HEADERS))
+    return jsonify(exists=tags.oracle.exists(tag, HEADERS), **tags.oracle.describe(tag, HEADERS))
 
 
 @app.route('/tags/search')
 def search_tags():
-    return jsonify(tags.search(request.args.get('q', ''), HEADERS))
+    return jsonify(tags.oracle.search(request.args.get('q', ''), HEADERS))
 
 
 @app.route('/keywords/search')
