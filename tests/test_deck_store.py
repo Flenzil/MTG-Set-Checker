@@ -78,6 +78,18 @@ class DeckStoreTest(unittest.TestCase):
             self.assertNotIn(name, checker.load_decks() if self.read().strip() else {})
         self.assertIn('# My decks', self.read())
 
+    def test_layout_mistakes_are_explained(self):
+        for deck, message in [
+            ({'type': 'elf', 'exclude': [{'otag': 'mill'}]}, 'without a dash'),
+            ({'type': 'elf', 'exclude': 'mill'}, 'without a dash'),
+            ({'all': ['elf']}, 'Everything under "all" needs a field'),
+            ({'Elves': {'type': 'elf'}}, '"Elves" can\'t have other fields'),
+            ({'any': [{'otag': ['mill', {'type': 'elf'}]}]}, '"otag" can\'t have other fields'),
+        ]:
+            with self.subTest(deck), self.assertRaisesRegex(deck_store.DeckError, message):
+                deck_store.check(deck)
+        deck_store.check({'all': {'type': 'elf', 'any': [{'mv': 1}, {'mv': 2}]}, 'exclude': {'all': [{'otag': 'a'}, {'otag': 'b'}]}})
+
     def test_refuses_and_leaves_file_alone(self):
         old = self.version('Elves')
         cases = [

@@ -48,6 +48,7 @@ def check(deck) -> None:
             raise DeckError('The theme needs to be text.')
         if 'search' in deck and (not isinstance(deck['search'], str) or set(deck) - {*checker.INFO_FIELDS, 'search'}):
             raise DeckError("A deck with a search can't have other rules as well.")
+        _check_layout(deck)
     try:
         query = checker.get_query(deck)
     except (TypeError, AttributeError) as e:
@@ -92,6 +93,20 @@ def _check_values(node, name=None) -> None:
     elif isinstance(node, list):
         for value in node:
             _check_values(value)
+
+
+def _check_layout(node: dict) -> None:
+    """Explain the mistakes that are easy to make when writing a deck by hand."""
+    for key, value in node.items():
+        if key == 'exclude' and not isinstance(value, dict):
+            raise DeckError('Under "exclude", write each field without a dash in front, like "otag: mill".')
+        if key in ('all', 'any', 'exclude'):
+            for part in [value] if isinstance(value, dict) else value if isinstance(value, list) else [None]:
+                if not isinstance(part, dict):
+                    raise DeckError(f'Everything under "{key}" needs a field, like "otag: mill".')
+                _check_layout(part)
+        elif any(isinstance(v, (dict, list)) for v in (value if isinstance(value, list) else [value])):
+            raise DeckError(f'"{key}" can\'t have other fields under it. Check the dashes and spaces there.')
 
 
 def save_deck(name: str, deck, original: str | None = None, opened_version: str | None = None) -> None:
