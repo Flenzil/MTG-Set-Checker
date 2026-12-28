@@ -21,6 +21,12 @@ FIELDS = [
     ('mv', 'Mana value', '>=6'),
 ]
 
+# Other names that Scryfall has for the fields in the form
+FIELD_ALIASES = {
+    't': 'type', 'o': 'oracle', 'kw': 'keyword', 'oracletag': 'otag', 'function': 'otag', 'cmc': 'mv', 'manavalue': 'mv',
+    'id': 'commander', 'identity': 'commander', 'ci': 'commander',
+}
+
 # Parts of a search that narrow down the cards for a deck, rather than describe what it wants
 CONSTRAINTS = {
     'commander', 'id', 'identity', 'ci', 'c', 'color', 'colour', 'f', 'format', 'legal', 'banned', 'restricted',
@@ -57,14 +63,18 @@ def values_from_deck(deck) -> dict:
     values['archidekt'] = str(archidekt_id or '')
     values['search'] = checker.get_query(deck)
     values['yaml'] = deck_store.dump(deck)
-    values['simple'] = _is_simple(deck)
+    if isinstance(deck, str):
+        values['mode'] = 'search'
+        deck = deck_from_search(deck)
+    elif not _is_simple(deck):
+        values['mode'] = 'yaml'
+        deck = None
+    values['simple'] = deck is not None
 
     if values['simple']:
         values['colours'] = list(_colour_letters(deck.get('commander', '')))
         values['match'] = _to_lines(deck)
         values['exclude'] = _to_lines(deck.get('exclude', {}))
-    else:
-        values['mode'] = 'search' if isinstance(deck, str) else 'yaml'
     return values
 
 
@@ -113,6 +123,115 @@ def add_rule(values: dict, field: str, value: str) -> str:
     before = {k: v for k, v in rules.items() if k not in nested}
     after = {k: v for k, v in rules.items() if k in nested}
     return deck_store.dump({**before, field: rule, **after})
+
+
+def keep_fields(deck, previous):
+    """The deck, as separate fields if it's a search that can be and the previous version was too."""
+    archidekt_id, rules = _split_archidekt(deck)
+    if not isinstance(rules, str) or not isinstance(_split_archidekt(previous)[1], dict):
+        return deck
+    fields = deck_from_search(rules)
+    if not fields:
+        return deck
+    return {'archidekt': archidekt_id, **fields} if archidekt_id else fields
+
+
+def form_problem(deck) -> dict | None:
+    """Why the form can't show a deck, or None if it can. Includes a corrected search if there's a likely one."""
+    _, rules = _split_archidekt(deck)
+    if (deck_from_search(rules) is not None) if isinstance(rules, str) else _is_simple(rules):
+        return None
+    fixed = _bracketed(rules) if isinstance(rules, str) else None
+    if fixed and deck_from_search(fixed):
+        return {
+            'text': 'It has an "or" outside brackets, so its colours and exclusions don\'t apply to everything.',
+            'fixed': fixed,
+        }
+    return {'text': 'It has rules that are too detailed for the form.', 'fixed': None}
+
+
+def _bracketed(text: str) -> str | None:
+    """A search with an 'or' outside brackets, changed so that its constraints apply to every alternative."""
+    try:
+        terms = _search_terms(text)
+    except deck_store.DeckError:
+        return None
+    if not any(term.lower() == 'or' for term in terms):
+        return None
+    rest = [term for term in terms if term.lower() not in ('or', 'and')]
+    constraints = list(dict.fromkeys(term for term in rest if _is_constraint(term)))
+    wanted = [term for term in rest if not _is_constraint(term)]
+    # Each side needs exactly one thing to look for, or adding brackets would change more than the constraints
+    if len(wanted) != sum(term.lower() == 'or' for term in terms) + 1:
+        return None
+    before = [term for term in constraints if not term.startswith('-')]
+    after = [term for term in constraints if term.startswith('-')]
+    return ' '.join([*before, f'({" or ".join(wanted)})', *after])
+
+
+def deck_from_search(text: str) -> dict | None:
+    """The fields that mean the same as a search, or None if the form couldn't show it.
+
+    That takes colours, one list of alternatives and any exclusions, like
+    'commander:green (type:elf or otag:mill) -type:wall'.
+    """
+    try:
+        terms = [term for term in _search_terms(text) if term.lower() != 'and']
+        if any(term.lower() == 'or' for term in terms):
+            # Fine if there's nothing else, as each side is then an alternative
+            colours, wanted, unwanted = [], [_alternatives(f'({text})')], []
+        else:
+            unwanted = [rule for term in terms if term.startswith('-') for rule in _alternatives(term[1:])]
+            wanted = [_alternatives(term) for term in terms if not term.startswith('-')]
+            colours = [rules[0][1] for rules in wanted if len(rules) == 1 and rules[0][0] == 'commander']
+            wanted = [rules for rules in wanted if [field for field, _ in rules] != ['commander']]
+    except (ValueError, deck_store.DeckError):
+        return None
+    colour_as_alternative = any(field == 'commander' for rules in wanted for field, _ in rules)
+    if len(colours) > 1 or len(wanted) > 1 or colour_as_alternative:
+        return None
+
+    def fields(rules):
+        node = {}
+        for field, value in dict.fromkeys(rules):
+            node.setdefault(field, []).append(value)
+        return {field: values if len(values) > 1 else values[0] for field, values in node.items()}
+
+    deck = {'commander': colours[0]} if colours else {}
+    deck |= fields(wanted[0]) if wanted else {}
+    if unwanted:
+        deck['exclude'] = fields(unwanted)
+    return deck if deck and _is_simple(deck) else None
+
+
+def _alternatives(term: str) -> list[tuple]:
+    """The fields and values in 'type:elf' or '(type:elf or otag:mill)'. ValueError if it's anything more."""
+    if term.startswith('('):
+        inner = _search_terms(term[1:-1].strip())
+        if len(inner) % 2 == 0 or any(word.lower() != 'or' for word in inner[1::2]):
+            raise ValueError(term)
+        return [rule for part in inner[::2] for rule in _alternatives(part)]
+
+    match = re.fullmatch(r'([a-z]+)(:|[<>]=?|=)(.+)', term, re.IGNORECASE)
+    if not match:
+        raise ValueError(term)
+    field, operator, text = match[1].lower(), match[2], match[3]
+    field = FIELD_ALIASES.get(field, field)
+    if operator != ':':
+        if field != 'mv':
+            raise ValueError(term)
+        value = operator + text
+    elif text.startswith('"'):
+        value = text[1:-1]
+        # Quotes come back if there's a space, but otherwise they need to make no difference
+        if ' ' not in value and not re.fullmatch(r"[\w'-]+", value):
+            raise ValueError(term)
+    else:
+        value = int(text) if text.isdecimal() else text
+    # Make sure that it's searched for in the same way
+    if field != 'commander' and checker.build_terms({field: value}) != [f'{field}{operator}{checker.encapsulate_string(text.strip(chr(34)))}']:
+        raise ValueError(term)
+    return [(field, value)]
 
 
 def add_to_search(text: str, field: str, value: str) -> str:
@@ -201,6 +320,10 @@ def parse_archidekt(text: str) -> int:
 
 def colours(deck) -> list[str]:
     """The names of a deck's colours, or nothing if it doesn't clearly say."""
+    if isinstance(deck, dict) and 'search' in deck:
+        deck = deck['search']
+    if isinstance(deck, str):
+        deck = deck_from_search(deck)
     letters = _colour_letters(deck.get('commander', '')) if isinstance(deck, dict) else None
     return [name for letter, name in COLOURS if letter in (letters or '')]
 

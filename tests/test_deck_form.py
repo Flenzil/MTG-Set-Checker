@@ -99,6 +99,42 @@ class DeckFormTest(unittest.TestCase):
             with self.subTest(text), self.assertRaises(DeckError):
                 deck_form.add_to_search(text, 'otag', 'mill')
 
+    def test_searches_that_fit_the_form(self):
+        for text, deck in [
+            ('commander:green (type:elf or otag:mill) -type:wall',
+             {'commander': 'green', 'type': 'elf', 'otag': 'mill', 'exclude': {'type': 'wall'}}),
+            ('id:g t:elf', {'commander': 'g', 'type': 'elf'}),
+            ('t:elf OR kw:"first strike" or T:druid', {'type': ['elf', 'druid'], 'keyword': 'first strike'}),
+            ('(t:elf or (o:"draw a card" or mv>=6)) and id:g', {
+                'commander': 'g', 'type': 'elf', 'oracle': 'draw a card', 'mv': '>=6'}),
+            ('mv:1 -t:wall -(o:x or t:"elf")', {'mv': 1, 'exclude': {'type': ['wall', 'elf'], 'oracle': 'x'}}),
+        ]:
+            with self.subTest(text):
+                self.assertEqual(deck_form.deck_from_search(text), deck)
+                self.assertIsNone(deck_form.form_problem(text))
+        for text in [
+            '', 'elf', 'id:g t:elf or t:druid', 't:elf o:draw', 'id:g (t:elf o:draw)', '(t:elf or -t:druid)', 't=elf',
+            '(t:elf or produces:g)', 'id:g id:u', 'commander:>=red', '-(t:elf t:druid)', '(t:elf', 'o:"{t}"', 't:elf or or t:x',
+            '(id:g or t:elf)',
+        ]:
+            with self.subTest(text):
+                self.assertIsNone(deck_form.deck_from_search(text))
+
+    def test_or_outside_brackets(self):
+        for text, fixed in [
+            ('id:g (t:elf or t:x) or t:druid -t:wall', 'id:g ((t:elf or t:x) or t:druid) -t:wall'),
+            ('id:g t:elf o:draw or t:druid', None),
+            ('id:g (t:elf o:draw)', None),
+        ]:
+            self.assertEqual(deck_form.form_problem(text)['fixed'], fixed)
+
+    def test_keep_fields(self):
+        search = {'archidekt': 1, 'search': 'id:g t:elf'}
+        self.assertEqual(deck_form.keep_fields(search, {'type': 'elf'}), {'archidekt': 1, 'commander': 'g', 'type': 'elf'})
+        self.assertEqual(deck_form.keep_fields('id:g t:elf o:x', {'type': 'elf'}), 'id:g t:elf o:x')
+        for previous in ['t:elf', None, {'archidekt': 1, 'search': 't:elf'}]:
+            self.assertEqual(deck_form.keep_fields(search, previous), search)
+
     def test_blank_and_broken(self):
         self.assertIsNone(deck_from_values(values_from_request(MultiDict())))
         with self.assertRaisesRegex(DeckError, 'line 2'):
@@ -107,7 +143,9 @@ class DeckFormTest(unittest.TestCase):
     def test_colours(self):
         self.assertEqual(deck_form.colours({'commander': 'selesnya', 'type': 'elf'}), ['White', 'Green'])
         self.assertEqual(deck_form.colours({'commander': 'c'}), ['Colourless'])
-        for deck in ['commander:red t:elf', {'type': 'elf'}, {'commander': '>=red'}, ['elf']]:
+        self.assertEqual(deck_form.colours('commander:red t:elf'), ['Red'])
+        self.assertEqual(deck_form.colours({'archidekt': 1, 'search': 'id:u t:elf'}), ['Blue'])
+        for deck in ['commander:red t:elf or t:druid', {'type': 'elf'}, {'commander': '>=red'}, ['elf']]:
             self.assertEqual(deck_form.colours(deck), [])
 
 

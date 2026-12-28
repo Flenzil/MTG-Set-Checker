@@ -27,23 +27,41 @@ const pane = (name) => editor.querySelector(`.pane[data-mode="${name}"]`);
 const isBlank = (name) => ![...pane(name).querySelectorAll('textarea, input')]
   .some((box) => (box.type === 'checkbox' ? box.checked : box.value.trim()));
 
+/* Why the form can't show the view being edited, or null if it can */
+async function findFormProblem() {
+  const response = await fetch(editor.dataset.formProblem, { method: 'POST', body: new FormData(editor) });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error);
+  return data;
+}
+
+const couldLoseRules = () => mode === 'search' && rulesEdited && ['form', 'yaml'].includes(savedAs);
+
 /* What is lost by saving a deck that had separate rules as a search, if it's about to be */
-function lostBySearch() {
-  if (mode !== 'search' || !rulesEdited) return '';
-  if (savedAs === 'form') return "Saving a deck as a search means the form can't show it any more.";
-  if (savedAs === 'yaml') return 'Saving a deck as a search replaces its YAML rules with a single line of text.';
-  return '';
+async function lostBySearch() {
+  if (!couldLoseRules()) return '';
+  let problem;
+  try {
+    problem = await findFormProblem();
+  } catch {
+    return ''; // saving will report it
+  }
+  if (!problem) return '';
+  return savedAs === 'form'
+    ? `The form won't be able to show this deck any more. ${problem.text}`
+    : 'Saving this deck as a search replaces its YAML rules with a single line of text.';
 }
 
 async function switchMode(next) {
   // Stay in this view until it's certain
   field('mode').value = mode;
+  const keepEditing = 'You can keep editing it as a search or YAML.';
 
   if (!rulesEdited || (!savedAs && isBlank(mode))) {
-    if (next === 'form' && savedAs && savedAs !== 'form') {
+    if (next === 'form' && !('fitsForm' in editor.dataset)) {
       showDialog({
         title: "The form can't show this deck",
-        text: 'It has rules that are too detailed for the form. You can keep editing it as a search or YAML.',
+        text: `It has rules that are too detailed for the form. ${keepEditing}`,
       });
       return;
     }
@@ -51,27 +69,34 @@ async function switchMode(next) {
     return;
   }
 
-  if (mode === 'search' && next === 'form') {
-    if (savedAs !== 'form') {
-      showDialog({
-        title: "The form can't show a search",
-        text: 'You can keep editing it as a search, or save it and switch to YAML.',
-      });
-    } else if (await showDialog({
-      title: "The form can't show a search",
-      text: 'You can go back to the form by discarding everything you changed since the deck was last saved.',
-      confirm: 'Discard changes',
-      cancel: 'Keep editing',
-    })) {
-      unsaved = false;
-      location.href = `${editor.action}?${new URLSearchParams({ name: field('original').value })}`;
+  if (next === 'form') {
+    let problem;
+    try {
+      problem = await findFormProblem();
+    } catch (error) {
+      showDialog({ title: "Can't change view yet", text: error.message });
+      return;
     }
-    return;
+    if (problem?.fixed) {
+      const fix = await showDialog({
+        title: "The form can't show this deck",
+        text: `${problem.text} Adding brackets would fix that: ${problem.fixed}`,
+        confirm: 'Add brackets',
+        cancel: 'Keep editing',
+      });
+      if (!fix) return;
+      field('search').value = problem.fixed;
+      field('search').dispatchEvent(new Event('input', { bubbles: true }));
+    } else if (problem) {
+      showDialog({ title: "The form can't show this deck", text: `${problem.text} ${keepEditing}` });
+      return;
+    }
   }
 
+  const lost = next === 'form' ? '' : await lostBySearch();
   const save = await showDialog({
     title: 'Save before changing view?',
-    text: ['The other views show the deck as it was last saved.', lostBySearch()].filter(Boolean).join(' '),
+    text: ['The other views show the deck as it was last saved.', lost].filter(Boolean).join(' '),
     confirm: 'Save and switch',
     cancel: 'Keep editing',
   });
@@ -100,15 +125,16 @@ editor.addEventListener('change', (event) => {
   if (event.target.name === 'mode') switchMode(event.target.value);
 });
 editor.addEventListener('submit', async (event) => {
-  if (lossAccepted || !lostBySearch()) {
+  if (lossAccepted || !couldLoseRules()) {
     unsaved = false;
     saving = true;
     return;
   }
   event.preventDefault();
-  const save = await showDialog({
+  const lost = await lostBySearch();
+  const save = !lost || await showDialog({
     title: 'Save as a search?',
-    text: lostBySearch(),
+    text: lost,
     confirm: 'Save as a search',
     cancel: 'Keep editing',
   });
@@ -343,5 +369,3 @@ document.getElementById('delete')?.addEventListener('submit', async (event) => {
 });
 
 showMode(mode);
-// Saved in order to switch to the form, but the deck turned out not to fit
-if (new URLSearchParams(location.search).get('view') === 'form' && mode !== 'form') switchMode('form');

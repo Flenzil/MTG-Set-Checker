@@ -103,7 +103,7 @@ def edit_deck():
         return redirect(url_for('decks'))
     values = deck_form.values_from_deck(decks[name])
     view = request.args.get('view')
-    if view in ('search', 'yaml'):
+    if view in ('search', 'yaml') or (view == 'form' and values['simple']):
         values['mode'] = view
     return render_editor(
         values,
@@ -138,7 +138,8 @@ def save_deck():
     version = request.form.get('version')
     values = deck_form.values_from_request(request.form)
     try:
-        deck_store.save_deck(name, deck_form.deck_from_values(values), original, version)
+        deck = deck_form.keep_fields(deck_form.deck_from_values(values), checker.load_decks().get(original))
+        deck_store.save_deck(name, deck, original, version)
     except deck_store.DeckError as e:
         return render_editor(values, name=name, original=original, version=version, error=str(e)), 400
     if request.form.get('view'):
@@ -156,6 +157,17 @@ def delete_deck():
         values = deck_form.values_from_request(request.form)
         return render_editor(values, name=name, original=name, version=request.form.get('version'), error=str(e)), 400
     return redirect(url_for('decks'))
+
+
+@app.route('/decks/form-problem', methods=['POST'])
+def form_problem():
+    """Why the form can't show the submitted deck, or null if it can."""
+    try:
+        deck = deck_form.deck_from_values(deck_form.values_from_request(request.form))
+        deck_store.check(deck)
+    except deck_store.DeckError as e:
+        return jsonify(error=str(e)), 400
+    return jsonify(deck_form.form_problem(deck))
 
 
 @app.route('/decks/add-rule', methods=['POST'])
@@ -323,6 +335,7 @@ def archidekt_id(deck):
 
 def render_editor(values, name='', original=None, version=None, error=None):
     saved = checker.load_decks().get(original)
+    saved = deck_form.values_from_deck(saved) if saved else {'mode': '', 'simple': True}
     return render_template(
         'edit_deck.html',
         values=values,
@@ -330,7 +343,7 @@ def render_editor(values, name='', original=None, version=None, error=None):
         original=original,
         version=version,
         error=error,
-        saved_as=deck_form.values_from_deck(saved)['mode'] if saved else None,
+        saved=saved,
         colours=deck_form.COLOURS,
         fields=deck_form.FIELDS,
     )
