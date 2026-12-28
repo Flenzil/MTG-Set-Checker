@@ -150,6 +150,18 @@ def convert_deck():
     return jsonify(deck_form.values_from_deck(deck))
 
 
+@app.route('/decks/add-rule', methods=['POST'])
+def add_rule():
+    """Add a suggested rule to the submitted YAML."""
+    field, value = request.form.get('rule-field'), request.form.get('rule-value')
+    if field not in ('type', 'otag') or not value:
+        return jsonify(error='Unknown rule.'), 400
+    try:
+        return jsonify(yaml=deck_form.add_rule(deck_form.values_from_request(request.form), field, value))
+    except deck_store.DeckError as e:
+        return jsonify(error=str(e)), 400
+
+
 @app.route('/decks/preview', methods=['POST'])
 def preview_deck():
     try:

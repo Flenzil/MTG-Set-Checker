@@ -88,6 +88,26 @@ def deck_from_values(values: dict):
     return {'archidekt': archidekt_id, **rules}
 
 
+def add_rule(values: dict, field: str, value: str) -> str:
+    """The values' YAML with another alternative for cards to match."""
+    rules = _rules_from_values(values | {'mode': 'yaml'}) or {}
+    if not isinstance(rules, dict) or 'search' in rules:
+        raise deck_store.DeckError("Suggestions can't be added to a plain search.")
+
+    existing = _as_list(rules.get(field) or [])
+    if value not in existing:
+        existing = [*existing, value]
+    rule = existing if len(existing) > 1 else existing[0]
+    if field in rules:
+        return deck_store.dump(rules | {field: rule})
+
+    # Keep it with the other simple rules, above any nested ones
+    nested = ('all', 'any', 'exclude', 'prepend', 'append')
+    before = {k: v for k, v in rules.items() if k not in nested}
+    after = {k: v for k, v in rules.items() if k in nested}
+    return deck_store.dump({**before, field: rule, **after})
+
+
 def _split_archidekt(deck) -> tuple:
     """Separate a deck's Archidekt ID from its rules."""
     if not isinstance(deck, dict):

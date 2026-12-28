@@ -2,7 +2,7 @@ import unittest
 
 from werkzeug.datastructures import MultiDict
 
-from src.deck_form import deck_from_values, values_from_deck, values_from_request
+from src.deck_form import add_rule, blank_values, deck_from_values, values_from_deck, values_from_request
 from src.deck_store import DeckError
 
 
@@ -60,6 +60,21 @@ class DeckFormTest(unittest.TestCase):
         values['archidekt'] = 'my deck'
         with self.assertRaises(DeckError):
             deck_from_values(values)
+
+    def test_add_rule_to_yaml(self):
+        def added(text, field='otag', value='mill'):
+            return add_rule(blank_values() | {'yaml': text}, field, value)
+
+        self.assertEqual(added(''), 'otag: mill')
+        self.assertEqual(added('otag: ramp'), 'otag:\n  - ramp\n  - mill')
+        self.assertEqual(added('otag: [ramp, mill]'), 'otag:\n  - ramp\n  - mill')
+        self.assertEqual(
+            added('type: elf\nall:\n  -mana: "{g}"\nexclude:\n  type: wall'),
+            "type: elf\notag: mill\nall:\n  -mana: '{g}'\nexclude:\n  type: wall",
+        )
+        for text in ['t:elf', 'search: t:elf', 'a: b: c']:
+            with self.subTest(text), self.assertRaises(DeckError):
+                added(text)
 
     def test_blank_and_broken(self):
         self.assertIsNone(deck_from_values(values_from_request(MultiDict())))

@@ -18,6 +18,8 @@ function showMode(next) {
   mode = next;
   field('mode').value = next;
   for (const pane of editor.querySelectorAll('.pane')) pane.hidden = pane.dataset.mode !== next;
+  document.getElementById('suggestions').hidden = next === 'search';
+  document.getElementById('suggest-yaml').hidden = next !== 'yaml';
 }
 
 function fillViews(values) {
@@ -83,17 +85,46 @@ const suggestButton = document.getElementById('suggest');
 const suggestStatus = document.getElementById('suggest-status');
 const lines = (name) => field(name).value.split('\n').map((line) => line.trim().toLowerCase()).filter(Boolean);
 
+/* Whether a rule is already in the view being edited */
+function hasRule(name, value) {
+  if (mode === 'yaml') return field('yaml').value.toLowerCase().split(/[^\w-]+/).includes(value);
+  return lines(`match-${name}`).includes(value) || lines(`exclude-${name}`).includes(value);
+}
+
+async function addRule(name, value) {
+  const box = field(mode === 'yaml' ? 'yaml' : `match-${name}`);
+  if (mode === 'yaml') {
+    const body = new FormData(editor);
+    body.set('rule-field', name);
+    body.set('rule-value', value);
+    const response = await fetch(editor.dataset.addRule, { method: 'POST', body });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error);
+    box.value = data.yaml;
+  } else if (!lines(`match-${name}`).includes(value)) {
+    box.value = [box.value.trimEnd(), value].filter(Boolean).join('\n');
+  }
+  box.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
 function addSuggestion(name, { value, count }) {
   const group = editor.querySelector(`.suggestion-group[data-field="${name}"]`);
   const button = document.createElement('button');
   button.type = 'button';
   button.textContent = `+ ${value} (${count})`;
   button.title = `${count} cards in the deck`;
-  button.addEventListener('click', () => {
-    const box = field(`match-${name}`);
-    if (!lines(`match-${name}`).includes(value)) box.value = [box.value.trimEnd(), value].filter(Boolean).join('\n');
-    box.dispatchEvent(new Event('input', { bubbles: true }));
-    button.remove();
+  button.addEventListener('click', async () => {
+    // One at a time, as each addition builds on the last
+    const buttons = editor.querySelectorAll('.suggestions button');
+    for (const other of buttons) other.disabled = true;
+    try {
+      await addRule(name, value);
+      button.remove();
+      showMessage('');
+    } catch (error) {
+      showMessage(error.message);
+    }
+    for (const other of buttons) other.disabled = false;
     group.hidden = !group.querySelector('button');
   });
   group.querySelector('.suggestions').append(button);
@@ -116,7 +147,7 @@ async function suggestRules() {
     const response = await fetch(`${editor.dataset.suggestions}?${new URLSearchParams({ id: field('archidekt').value.trim() })}`);
     const found = await response.json();
     if (!response.ok) throw new Error(found.error);
-    const isNew = (name) => ({ value }) => !lines(`match-${name}`).includes(value) && !lines(`exclude-${name}`).includes(value);
+    const isNew = (name) => ({ value }) => !hasRule(name, value);
 
     const types = found.type.filter(isNew('type'));
     for (const type of types) addSuggestion('type', type);
