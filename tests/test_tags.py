@@ -111,7 +111,7 @@ class TagsTest(unittest.TestCase):
         self.assertEqual(names('pponent'), ['mill-opponent'])
         self.assertEqual(names('unused'), [])
         self.assertEqual(names(' '), [])
-        self.assertEqual(tags.search('mill', {}, limit=1), [{'name': 'mill', 'description': 'Ours.', 'cards': 3}])
+        self.assertEqual(tags.search('mill', {})[:1], [{'name': 'mill', 'description': 'Ours.', 'cards': 3}])
 
     def test_describe(self):
         tags.load({})['mill']['description'] = 'See *also* [self mill](https://example.com/a).'

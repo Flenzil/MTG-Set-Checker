@@ -61,7 +61,7 @@ def exists(tag: str, headers: dict) -> bool:
     return name in _names(load(headers)) or checker.tag_exists(tag, headers)
 
 
-def search(text: str, headers: dict, limit: int = 8) -> list[dict]:
+def search(text: str, headers: dict) -> list[dict]:
     """Tags to suggest for one that's partly typed: best matches first, then the most used."""
     text = slug(text)
     if not text:
@@ -82,7 +82,7 @@ def search(text: str, headers: dict, limit: int = 8) -> list[dict]:
         ranks = [r for r in map(rank, (name, *tag['aliases'])) if r is not None]
         if ranks:
             matches.append((min(ranks), -tag['cards'], name))
-    return [{'name': name, **describe(name, headers)} for _, _, name in sorted(matches)[:limit]]
+    return [{'name': name, **describe(name, headers)} for _, _, name in sorted(matches)]
 
 
 def describe(tag: str, headers: dict) -> dict:
