@@ -72,8 +72,11 @@ def deck():
 
 @app.route('/decks')
 def decks():
-    queries = {name: checker.get_query(deck) for name, deck in checker.load_decks().items()}
-    return render_template('decks.html', queries=queries, saved=request.args.get('saved'))
+    decks = [
+        {'name': name, 'query': checker.get_query(deck), 'archidekt': archidekt_id(deck)}
+        for name, deck in checker.load_decks().items()
+    ]
+    return render_template('decks.html', decks=decks, saved=request.args.get('saved'))
 
 
 @app.route('/decks/edit')

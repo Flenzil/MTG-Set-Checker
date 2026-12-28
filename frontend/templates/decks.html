@@ -16,14 +16,17 @@
     <p class="message" role="status">Saved {{ saved }}.</p>
   {% endif %}
 
-  {% if queries %}
+  {% if decks %}
     <ul class="deck-list">
-      {% for name, query in queries.items() %}
-        <li>
-          <a href="{{ url_for('edit_deck', name=name) }}">
-            <h2>{{ name }}</h2>
-            <p>{{ query }}</p>
+      {% for deck in decks %}
+        <li class="deck-row">
+          <a class="deck-link" href="{{ url_for('edit_deck', name=deck.name) }}">
+            <h2>{{ deck.name }}</h2>
+            <p>{{ deck.query }}</p>
           </a>
+          {% if deck.archidekt %}
+            <a class="button secondary" href="https://archidekt.com/decks/{{ deck.archidekt }}" target="_blank" rel="noopener" aria-label="Open {{ deck.name }} in Archidekt">Archidekt</a>
+          {% endif %}
         </li>
       {% endfor %}
     </ul>

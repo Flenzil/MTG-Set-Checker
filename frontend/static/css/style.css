@@ -511,14 +511,25 @@ progress::-moz-progress-bar {
   border-top: var(--border);
 }
 
-.deck-list > li > a {
-  display: block;
+.deck-row {
+  display: flex;
+  align-items: center;
+}
+
+.deck-row .button {
+  flex: none;
+  margin-right: 18px;
+}
+
+.deck-link {
+  flex: 1;
+  min-width: 0;
   padding: 14px 18px;
   color: inherit;
   text-decoration: none;
 }
 
-.deck-list > li > a:hover {
+.deck-link:hover {
   background: var(--hover);
 }
 

@@ -120,6 +120,11 @@ class ArchidektTest(unittest.TestCase):
             self.assertEqual(self.client.get('/archidekt/cards?name=Elves').status_code, 502)
         self.assertEqual(self.client.get('/archidekt/cards?name=Gornog, the Red Reaper').status_code, 400)
 
+    def test_deck_list_links_to_archidekt(self):
+        page = self.client.get('/decks').text
+        self.assertEqual(page.count('https://archidekt.com/decks/'), 1)
+        self.assertIn('https://archidekt.com/decks/1"', page)
+
     def test_new_deck_from_archidekt(self):
         deck = {'name': 'Partners', 'categories': [], 'cards': [
             card('A', ['Red'], 'Commander'), card('B', ['Blue'], 'Commander'), card('C', ['Green'], 'Ramp')]}
