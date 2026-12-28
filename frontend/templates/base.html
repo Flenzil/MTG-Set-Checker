@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}MTG Set Checker{% endblock %}</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="{{ url_for('static', filename='js/nav.js') }}" defer></script>
     <script src="{{ url_for('static', filename='js/cards.js') }}" defer></script>
     {% block scripts %}{% endblock %}
   </head>
@@ -12,7 +13,7 @@
     <header class="site-header">
       <a class="site-name" href="{{ url_for('index') }}">MTG Set Checker</a>
       <nav>
-        <a href="{{ url_for('index') }}" {% if request.endpoint == 'index' %}aria-current="page"{% endif %}>Sets</a>
+        <a id="sets-link" href="{{ url_for('index') }}" {% if request.endpoint == 'index' %}aria-current="page"{% endif %}>Sets</a>
         <a href="{{ url_for('decks') }}" {% if request.endpoint != 'index' %}aria-current="page"{% endif %}>Decks</a>
       </nav>
     </header>

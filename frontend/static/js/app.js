@@ -1,6 +1,10 @@
 const $ = (id) => document.getElementById(id);
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
+/* What this page looked like when it was last left, if it was showing the same sets */
+const saved = JSON.parse(sessionStorage.getItem('sets'));
+const previous = saved?.search === location.search ? saved : null;
+
 /* Set picker */
 const setRows = [...document.querySelectorAll('.set')];
 const checkbox = (row) => row.querySelector('input');
@@ -38,8 +42,14 @@ $('clear').addEventListener('click', () => {
   updateActions();
 });
 
+if (previous) {
+  $('set-filter').value = previous.filter;
+  $('show-extras').checked = previous.extras;
+  for (const row of setRows) checkbox(row).checked = previous.sets.includes(checkbox(row).value);
+}
 filterSets();
 updateActions();
+if (previous) $('set-list').scrollTop = previous.listScroll;
 
 /* Results: decks load one at a time to stay within Scryfall's rate limit */
 const results = $('results');
@@ -112,6 +122,7 @@ async function loadDecks() {
       const { count, html, warnings } = await fetchDeck(section.dataset.name);
       if (count || warnings.length) {
         section.querySelector('.cards').innerHTML = html;
+        restoreCards(section);
         showWarnings(section, warnings);
         showDeck(section, String(count));
       }
@@ -153,6 +164,13 @@ function updateCardList(section) {
   section.querySelector('.copy').textContent = `Copy ${plural(cards.length, 'card')}`;
 }
 
+function restoreCards(section) {
+  const values = previous?.cards[section.dataset.name] ?? [];
+  for (const input of section.querySelectorAll('.pick input')) input.checked = values.includes(input.value);
+  section.dataset.loaded = '';
+  updateCardList(section);
+}
+
 async function copyCardList(section) {
   const list = section.querySelector('.card-list textarea');
   const button = section.querySelector('.copy');
@@ -183,5 +201,28 @@ if (results) {
       updateCardList(section);
     }
   });
-  loadDecks();
+  loadDecks().then(() => {
+    // Leave the page where it is if it has been scrolled in the meantime
+    if (previous && window.scrollY === 0) window.scrollTo(0, previous.scroll);
+  });
 }
+
+window.addEventListener('pagehide', () => {
+  const cards = {};
+  for (const section of document.querySelectorAll('.deck')) {
+    const { name } = section.dataset;
+    // Decks that never loaded keep the cards that were selected before
+    cards[name] = 'loaded' in section.dataset
+      ? selectedCards(section).map((input) => input.value)
+      : previous?.cards[name] ?? [];
+  }
+  sessionStorage.setItem('sets', JSON.stringify({
+    search: location.search,
+    filter: $('set-filter').value,
+    extras: $('show-extras').checked,
+    sets: setRows.map(checkbox).filter((box) => box.checked).map((box) => box.value),
+    listScroll: $('set-list').scrollTop,
+    scroll: window.scrollY,
+    cards,
+  }));
+});
