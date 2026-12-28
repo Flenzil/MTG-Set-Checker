@@ -54,12 +54,13 @@ def load(headers: dict) -> dict[str, dict]:
 
 def exists(tag: str, headers: dict) -> bool:
     """Whether any card has a tag. Ones that aren't on record are looked up, in case they're new."""
-    return tag.lower() in _names(load(headers)) or checker.tag_exists(tag, headers)
+    name = '-'.join(tag.lower().split())  # Scryfall allows either
+    return name in _names(load(headers)) or checker.tag_exists(tag, headers)
 
 
 def closest(tag: str, headers: dict) -> str | None:
     """The most similar tag, for fixing typos."""
-    matches = difflib.get_close_matches(tag.lower(), _names(load(headers)), n=1, cutoff=0.8)
+    matches = difflib.get_close_matches(slug(tag), _names(load(headers)), n=1, cutoff=0.8)
     return matches[0] if matches else None
 
 

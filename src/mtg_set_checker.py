@@ -219,13 +219,13 @@ def preview_deck(deck: dict | str, headers: dict) -> dict:
 
 def find_tags(deck: dict | str) -> list[str]:
     """The Scryfall tags used in a deck's query."""
-    tags = re.findall(r'\b(?:otag|oracletag|function):"?([\w-]+)', get_query(deck))
-    return list(dict.fromkeys(tags))
+    tags = re.findall(r'\b(?:otag|oracletag|function):(?:"([^"]+)"|([\w-]+))', get_query(deck))
+    return list(dict.fromkeys(quoted or plain for quoted, plain in tags))
 
 
 def tag_exists(tag: str, headers: dict) -> bool:
     """Whether any card has a tag. Scryfall gives no warning about unknown ones."""
-    query = f'otag:{tag}'
+    query = f'otag:{encapsulate_string(tag)}'
     exists = _cache_get(query)
     if exists is None:
         exists = bool(_request(f"{API}/cards/search", headers, {"q": query})['data'])

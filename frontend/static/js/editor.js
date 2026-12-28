@@ -198,7 +198,7 @@ if (!field('original').value && field('archidekt').value && mode === 'form') sug
 
 /* Spelling of tags, checked when a line is finished or a box is left */
 const spellingLists = [...editor.querySelectorAll('.spelling')];
-const wholeWord = (tag) => new RegExp(`(?<![\\w-])${tag}(?![\\w-])`, 'gi');
+const wholeWord = (tag) => new RegExp(`(?<![\\w-])${tag.replace(/[^\w\s-]/g, '\\$&')}(?![\\w-])`, 'gi');
 let latestCheck = 0;
 
 async function checkSpelling() {

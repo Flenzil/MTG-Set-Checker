@@ -52,9 +52,11 @@ class TagsTest(unittest.TestCase):
     def test_record(self):
         self.assertEqual({name: tag['cards'] for name, tag in tags.load({}).items()}, {
             'mill': 3, 'mill-self': 2, 'mill-opponent': 2, 'gains-pp-counters': 1})
-        for name in ['mill', 'Mill', 'gains-pp-counters', 'gains-p1-p1-counters', 'gets-bigger']:
+        for name in ['mill', 'Mill', 'gains-pp-counters', 'gains-p1-p1-counters', 'gets-bigger', 'mill self']:
             self.assertTrue(tags.exists(name, {}), name)
         self.assertFalse(tags.exists('unused', {}))
+        self.assertEqual(tags.closest('mill slef', {}), 'mill-self')
+        self.assertEqual(tags.closest('gains +1/+1 counters', {}), 'gains-pp-counters')
 
     def test_downloaded_once_a_week(self):
         tags.load({})

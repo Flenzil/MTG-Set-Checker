@@ -45,7 +45,7 @@ class SearchTest(unittest.TestCase):
     def test_tags(self):
         deck = {'otag': ['mill', 'typal-elf'], 'exclude': {'otag': 'mill'}}
         self.assertEqual(checker.find_tags(deck), ['mill', 'typal-elf'])
-        self.assertEqual(checker.find_tags('id:g (function:"ramp" or t:elf)'), ['ramp'])
+        self.assertEqual(checker.find_tags('id:g (function:"ramp" or otag:"typal elf")'), ['ramp', 'typal elf'])
 
         with patch.object(checker.requests, 'get', side_effect=[
             Response(200, {'data': [card('A')]}), Response(404, {'object': 'error'}),
