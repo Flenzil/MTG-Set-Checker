@@ -62,18 +62,18 @@ class AssistantTest(unittest.TestCase):
             self.assertNotIn('AI suggestions', self.client.get('/decks/edit').text)
             self.assertEqual(self.client.post('/decks/ask').status_code, 403)
 
-    def test_works_without_a_description(self):
+    def test_works_without_a_theme(self):
         response = self.ask([rule('type', 'Kraken')], archidekt='7', **{'match-type': 'octopus'})
         self.assertEqual(response.json['summary'], 'Krakens.')
         prompt = self.run_claude.call_args.kwargs['input']
         self.assertIn('<commander>\nKenessos | Legendary Creature Merfolk | If you would scry, scry more.\n</commander>', prompt)
-        self.assertIn('<cards>\nKraken | Creature Kraken | Big.\n</cards>', prompt)
+        self.assertIn('<cards>\nKraken | Creature Kraken | Big.\nIsland | Basic Land Island |\n</cards>', prompt)
         self.assertIn('<current_rules>\ntype: octopus\n</current_rules>', prompt)
         self.assertIn('<tags>\nrepeatable-scry\n</tags>', prompt)
-        self.assertNotIn('what_the_player_wants', prompt)
+        self.assertNotIn('<theme>', prompt)
 
-        self.ask([], archidekt='7', description='Sea monsters')
-        self.assertIn('Sea monsters', self.run_claude.call_args.kwargs['input'])
+        self.ask([], archidekt='7', theme='Sea monsters', mode='yaml', yaml='type: octopus')
+        self.assertIn('<current_rules>\ntype: octopus\n</current_rules>\n\n<theme>\nSea monsters\n</theme>', self.run_claude.call_args.kwargs['input'])
 
     def test_has_no_tools(self):
         self.ask([], archidekt='7')
@@ -86,9 +86,9 @@ class AssistantTest(unittest.TestCase):
             self.ask([], name='Six')
         self.assertIn('Six | Treefolk | Mill.', self.run_claude.call_args.kwargs['input'])
         with patch.object(checker, 'get_card', return_value=None):
-            self.assertEqual(self.ask([], name='My deck', description='Mill').status_code, 200)
+            self.assertEqual(self.ask([], name='My deck', theme='Mill').status_code, 200)
             response = self.ask([], name='My deck')
-        self.assertIn('describe what you want', response.json['error'])
+        self.assertIn('give it a theme', response.json['error'])
         self.run_claude.assert_not_called()
 
     def test_rules_are_checked(self):
@@ -111,6 +111,16 @@ class AssistantTest(unittest.TestCase):
                 patch.object(checker, 'tag_exists', side_effect=checker.RateLimited(5)):
             response = self.ask([rule('otag', 'nonsense'), rule('oracle', 'draw'), rule('type', 'kraken')], archidekt='7')
         self.assertEqual([r['value'] for r in response.json['rules']], ['draw', 'kraken'])
+
+    def test_counts_in_the_decks_colours(self):
+        with patch.object(checker, 'get_matches', return_value={'total': 12}) as matches:
+            for form in [{'mode': 'form', 'colour': ['u', 'b']}, {'mode': 'search', 'search': 'id:dimir t:elf'}]:
+                response = self.client.post('/decks/count-rule', data=form | {'rule-field': 'type', 'rule-value': 'kraken'})
+                self.assertEqual(response.json, {'total': 12})
+                self.assertEqual(matches.call_args.args[0], {'commander': 'ub', 'type': 'kraken'})
+            self.client.post('/decks/count-rule', data={'rule-field': 'mv', 'rule-value': '>=6'})
+            self.assertEqual(matches.call_args.args[0], {'mv': '>=6'})
+        self.assertEqual(self.client.post('/decks/count-rule', data={'rule-field': 'x', 'rule-value': 'y'}).status_code, 400)
 
     def test_failures_are_explained(self):
         for reply, message in [

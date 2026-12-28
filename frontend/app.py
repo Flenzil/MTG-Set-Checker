@@ -246,6 +246,20 @@ def add_rule():
         return jsonify(error=str(e)), 400
 
 
+@app.route('/decks/count-rule', methods=['POST'])
+def count_rule():
+    """How many cards in the submitted deck's colours match a rule."""
+    field, value = request.form.get('rule-field'), request.form.get('rule-value')
+    if field not in [name for name, _, _ in deck_form.FIELDS] or not value:
+        return jsonify(error='Unknown rule.'), 400
+    try:
+        deck = deck_form.deck_from_values(deck_form.values_from_request(request.form))
+    except deck_store.DeckError as e:
+        return jsonify(error=str(e)), 400
+    rule = deck_form.rule_in_colours(deck, field, value)
+    return jsonify(total=checker.get_matches(rule, 'edhrec', 1, HEADERS)['total'])
+
+
 @app.route('/decks/ask', methods=['POST'])
 def ask_assistant():
     """Rules that Claude suggests for the submitted deck."""
@@ -254,9 +268,9 @@ def ask_assistant():
     try:
         values = deck_form.values_from_request(request.form)
         deck_id = deck_form.parse_archidekt(values['archidekt']) if values['archidekt'] else None
-        rules = deck_form.deck_from_values(values | {'archidekt': ''})
+        rules = deck_form.deck_from_values(values | {'archidekt': '', 'theme': ''})
         name = ' '.join(request.form.get('name', '').split())
-        return jsonify(assistant.suggest(name, deck_id, rules, request.form.get('description', '').strip(), HEADERS))
+        return jsonify(assistant.suggest(name, deck_id, rules, values['theme'], HEADERS))
     except deck_store.DeckError as e:
         return jsonify(error=str(e)), 400
     except (assistant.AssistantError, archidekt.ArchidektError) as e:

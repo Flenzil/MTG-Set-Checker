@@ -302,6 +302,12 @@ def colours(deck) -> list[str]:
     return [name for letter, name in COLOURS if letter in (letters or '')]
 
 
+def rule_in_colours(deck, field: str, value: str) -> dict:
+    """A deck with a single rule and the same colours as another deck."""
+    letters = ''.join(letter for letter, name in COLOURS if name in colours(deck))
+    return ({'commander': letters} if letters else {}) | {field: value}
+
+
 def _rules_from_values(values: dict):
     if values['mode'] == 'search':
         return ' '.join(values['search'].split()) or None

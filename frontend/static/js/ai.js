@@ -6,6 +6,8 @@
   const askButton = document.getElementById('ask');
   const status = document.getElementById('ai-status');
   const list = document.getElementById('ai-rules');
+  const useTheme = document.getElementById('use-theme');
+  const BROAD = 1000;
   const FIELD_NAMES = { type: 'Card type', otag: 'Tag', keyword: 'Keyword', oracle: 'Rules text', mv: 'Mana value' };
 
   toggle.addEventListener('change', async () => {
@@ -28,7 +30,9 @@
     rule.textContent = `${part === 'exclude' ? 'Never show: ' : ''}${FIELD_NAMES[name]} “${value}”`;
     const why = document.createElement('p');
     why.textContent = reason;
-    text.append(rule, why);
+    const count = document.createElement('p');
+    count.className = 'rule-count';
+    text.append(rule, why, count);
 
     const button = document.createElement('button');
     button.type = 'button';
@@ -52,21 +56,54 @@
     });
     item.append(text, button);
     list.append(item);
+    return count;
   }
 
+  /* Say how many cards each rule matches, one at a time to stay within Scryfall's rate limit */
+  let latestAsk = 0;
+  async function countMatches(shown, current) {
+    for (const [{ part, field: name, value }, count] of shown) {
+      const body = new FormData(editor);
+      body.set('rule-field', name);
+      body.set('rule-value', value);
+      try {
+        const response = await fetch(section.dataset.count, { method: 'POST', body });
+        if (current !== latestAsk) return;
+        if (!response.ok) continue; // only a help, so not worth interrupting for
+        const { total } = await response.json();
+        count.textContent = `${part === 'exclude' ? 'Hides' : 'Finds'} ${countCards(total)} across all sets`
+          + (total > BROAD ? ', which is a lot' : '');
+      } catch {
+        return;
+      }
+    }
+  }
+
+  useTheme.addEventListener('click', () => {
+    field('theme').value = status.textContent;
+    field('theme').dispatchEvent(new Event('input', { bubbles: true }));
+    useTheme.hidden = true;
+    field('theme').focus();
+  });
+
   askButton.addEventListener('click', async () => {
+    const current = ++latestAsk;
     askButton.disabled = true;
+    useTheme.hidden = true;
     list.hidden = true;
     list.replaceChildren();
-    status.textContent = 'Claude is looking at the deck. This usually takes 10 to 20 seconds.';
+    status.textContent = 'Claude is looking at the deck. This usually takes 15 to 40 seconds.';
     try {
       const response = await fetch(section.dataset.ask, { method: 'POST', body: new FormData(editor) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error);
       const rules = data.rules.filter((rule) => !hasRule(rule.field, rule.value.toLowerCase()));
-      status.textContent = rules.length ? data.summary : `${data.summary} Claude has nothing to add to its rules.`;
-      for (const rule of rules) showRule(rule);
+      status.textContent = rules.length ? data.summary : 'Claude has nothing to add to the rules.';
+      // Offer what Claude thinks the deck is about, unless the player has said
+      useTheme.hidden = !rules.length || Boolean(field('theme').value.trim());
+      const shown = rules.map((rule) => [rule, showRule(rule)]);
       list.hidden = !rules.length;
+      countMatches(shown, current);
     } catch (error) {
       status.textContent = error.message;
     } finally {

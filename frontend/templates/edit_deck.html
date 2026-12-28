@@ -117,17 +117,14 @@
     </fieldset>
 
     {% if ai_available %}
-      <fieldset id="ai" data-ask="{{ url_for('ask_assistant') }}" data-toggle="{{ url_for('toggle_assistant') }}">
+      <fieldset id="ai" data-ask="{{ url_for('ask_assistant') }}" data-count="{{ url_for('count_rule') }}" data-toggle="{{ url_for('toggle_assistant') }}">
         <legend>AI suggestions</legend>
         <label class="extras"><input type="checkbox" id="ai-on" autocomplete="off" {% if ai_enabled %}checked{% endif %}> Use AI suggestions</label>
-        <p class="hint">Claude works out what the deck is trying to do and suggests rules for it. Asking sends it the decklist and uses some of your Claude plan's allowance.</p>
+        <p class="hint">Claude goes by the deck's theme, commander and cards to suggest rules, including for less obvious synergies. Asking sends it the decklist and uses some of your Claude plan's allowance.</p>
         <div class="ai-panel" id="ai-panel" {% if not ai_enabled %}hidden{% endif %}>
-          <label class="field">
-            <span>What are you going for? (optional)</span>
-            <textarea name="description" rows="3" maxlength="2000" autocomplete="off" placeholder="Left empty, Claude goes by the commander and the cards"></textarea>
-          </label>
           <button type="button" id="ask" class="secondary">Ask Claude</button>
           <p id="ai-status" role="status"></p>
+          <button type="button" id="use-theme" class="secondary" hidden>Use as the theme</button>
           <ul class="ai-rules" id="ai-rules" hidden></ul>
         </div>
       </fieldset>

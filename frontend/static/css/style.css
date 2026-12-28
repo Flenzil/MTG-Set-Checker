@@ -1242,6 +1242,7 @@ progress::-moz-progress-bar {
 }
 
 .ai-panel[hidden],
+.ai-panel > [hidden],
 .ai-panel > :empty {
   display: none;
 }
@@ -1276,6 +1277,14 @@ progress::-moz-progress-bar {
   margin-top: 4px;
   color: var(--muted);
   font-size: 0.875rem;
+}
+
+.ai-rules .rule-count {
+  color: var(--ink);
+}
+
+.ai-rules .rule-count:empty {
+  display: none;
 }
 
 .ai-rules button {
