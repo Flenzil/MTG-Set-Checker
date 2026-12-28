@@ -1,5 +1,6 @@
-from src import tags
+from src import keywords, tags
 
-# Keep tests from downloading the tag record
-tags._record.data = {}
-tags._record.check_after = float('inf')
+# Keep tests from downloading the records
+for record in (tags._record, keywords._record):
+    record.data = {}
+    record.check_after = float('inf')

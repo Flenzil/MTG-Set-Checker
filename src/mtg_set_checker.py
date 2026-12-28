@@ -233,6 +233,18 @@ def tag_exists(tag: str, headers: dict) -> bool:
     return exists
 
 
+def keyword_exists(keyword: str, headers: dict) -> bool:
+    """Whether Scryfall knows a keyword. It ignores unknown ones, with a warning."""
+    # Scryfall refuses a search with nothing it understands, so include something that it does
+    query = f'keyword:"{keyword}" mv>=0'
+    exists = _cache_get(query)
+    if exists is None:
+        warnings = _request(f"{API}/cards/search", headers, {"q": query}).get('warnings') or []
+        exists = not any('Unknown keyword' in warning for warning in warnings)
+        _cache_set(query, exists)
+    return exists
+
+
 def get_sets(headers: dict) -> list[dict]:
     cached = _cache_get('sets')
     if cached is not None:
